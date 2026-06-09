@@ -1,0 +1,32 @@
+# ==========================================
+# IronMD - Kombinierte Gitignore (Tauri + SvelteKit)
+# ==========================================
+
+# --- Node.js & SvelteKit (Frontend) ---
+node_modules/
+.svelte-kit/
+build/
+.env
+.env.*
+!.env.example
+
+# --- Rust & Tauri (Backend) ---
+src-tauri/target/
+src-tauri/binaries/
+
+# --- Betriebssystem & Editoren ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# --- Projektspezifische Daten (IronMD) ---
+# Hier ignorieren wir den tasks/-Ordner, damit deine lokalen Test-Notizen 
+# beim Entwickeln nicht versehentlich im Git-Repository landen. 
+# Falls du Standard-Tasks im Git mitliefern willst, kommentiere die Zeile aus.
+tasks/
