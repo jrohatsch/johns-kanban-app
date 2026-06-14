@@ -1,18 +1,21 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
-import adapter from '@sveltejs/adapter-static';
 
 export default defineConfig({
-	plugins: [
-		sveltekit({
-			// Hier zwingen wir SvelteKit in den statischen SPA-Modus für Tauri
-			adapter: adapter({
-				pages: 'build',
-				assets: 'build',
-				fallback: 'index.html',
-				precompress: false,
-				strict: true
-			})
-		})
-	]
+	plugins: [sveltekit()],
+	css: {
+		devSourcemap: true
+	},
+	server: {
+		middlewareMode: false,
+		hmr: {
+			protocol: 'ws',
+			host: '127.0.0.1',
+			port: 5173
+		},
+		allowedHosts: ['localhost', '127.0.0.1']
+	},
+	optimizeDeps: {
+		include: []
+	}
 });

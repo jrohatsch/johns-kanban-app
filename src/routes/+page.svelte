@@ -2,13 +2,15 @@
 	import { onMount } from 'svelte';
 	import { invoke } from '@tauri-apps/api/core';
 	import { listen } from '@tauri-apps/api/event';
+	import '../app.css';
 
 	let peerAddressInput = '';
 	let statusMessage = 'Bereit.';
-	let receivedTasks = [];
+	let receivedTasks : any[] = [];
+	let localPeerId = '...';
 
 	onMount(async () => {
-		// Höre auf Live-P2P-Updates aus dem Rust-Hintergrund
+		// listen for task updates
 		const unlisten = await listen('p2p-task-update', (event) => {
 			const task = event.payload;
 			
@@ -50,11 +52,25 @@
 			statusMessage = `Fehler: ${err}`;
 		}
 	}
+
+	async function fetchLocalPeerInfo() {
+		try {
+			const info: any = await invoke('get_local_peer_info');
+			localPeerId = info;
+		} catch (err) {
+			statusMessage = `Fehler beim Abrufen der Peer-Info: ${err}`;
+		}
+	}
 </script>
 
 <main class="container">
 	<h1>IronMD – P2P Kanban</h1>
 	<p class="status">Status: {statusMessage}</p>
+
+	<section>
+		<button on:click={fetchLocalPeerInfo}>Fetch Local Peer Info</button>
+		<p>Your Peer ID and Address: {localPeerId}</p>
+	</section>
 
 	<section class="p2p-actions">
 		<h3>1. Mit Peer verbinden</h3>
@@ -84,21 +100,3 @@
 		{/if}
 	</section>
 </main>
-
-<style>
-	:global(body) {
-		font-family: system-ui, sans-serif;
-		background: #1e1e2e;
-		color: #cdd6f4;
-		padding: 2rem;
-	}
-	.container { max-width: 800px; margin: 0 auto; }
-	.status { background: #313244; padding: 0.5rem; border-radius: 4px; color: #a6e3a1; }
-	section { background: #181825; padding: 1.5rem; border-radius: 8px; margin-bottom: 1.5rem; }
-	input { width: 60%; padding: 0.5rem; background: #313244; border: 1px solid #45475a; color: white; border-radius: 4px; }
-	button { padding: 0.5rem 1rem; background: #89b4fa; color: #11111b; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
-	button.btn-primary { background: #a6e3a1; }
-	.card { background: #313244; padding: 1rem; border-radius: 6px; margin-top: 1rem; border-left: 4px solid #f38ba8; }
-	.badge { background: #f38ba8; color: #11111b; padding: 0.2rem 0.5rem; border-radius: 4px; }
-	pre { background: #11111b; padding: 0.5rem; border-radius: 4px; color: #fab387; }
-</style>
