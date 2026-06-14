@@ -1,102 +1,171 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { invoke } from '@tauri-apps/api/core';
-	import { listen } from '@tauri-apps/api/event';
-	import '../app.css';
+    import { onMount } from 'svelte';
+    import { invoke } from '@tauri-apps/api/core';
+    import { listen } from '@tauri-apps/api/event';
+    import { dndzone } from 'svelte-dnd-action';
+    import '../app.css';
 
-	let peerAddressInput = '';
-	let statusMessage = 'Bereit.';
-	let receivedTasks : any[] = [];
-	let localPeerId = '...';
+    // P2P Verbindungsdaten
+    let localPeerAddress = 'Lade Adresse...';
+    let targetPeerAddress = '';
+    let statusMessage = 'Bereit.';
 
-	onMount(async () => {
-		// listen for task updates
-		const unlisten = await listen('p2p-task-update', (event) => {
-			const task = event.payload;
-			
-			const index = receivedTasks.findIndex(t => t.id === task.id);
-			if (index !== -1) {
-				receivedTasks[index] = task;
-			} else {
-				receivedTasks = [...receivedTasks, task];
-			}
-			statusMessage = `Task '${task.title}' empfangen!`;
-		});
+    // Felder für neue Tasks
+    let newTaskTitle = '';
+    let newTaskContent = '';
 
-		return () => { unlisten(); };
-	});
+    // Spalten-Struktur für das Board
+    let columns = {
+        ToDo: { id: 'ToDo', name: 'Zu erledigen', items: [] },
+        InProgress: { id: 'InProgress', name: 'In Arbeit', items: [] },
+        Done: { id: 'Done', name: 'Erledigt', items: [] }
+    };
 
-	async function connectPeer() {
-		try {
-			statusMessage = `Verbinde...`;
-			await invoke('connect_to_peer', { address: peerAddressInput });
-			statusMessage = `Verbindungsbefehl an Rust gesendet.`;
-		} catch (err) {
-			statusMessage = `Fehler: ${err}`;
-		}
-	}
+    onMount(async () => {
+        // 1. Eigene P2P-Adresse aus Rust abfragen für die UI
+        try {
+            localPeerAddress = await invoke('get_local_peer_info');
+        } catch (e) {
+            localPeerAddress = 'Fehler beim Abrufen';
+        }
 
-	async function sendTestUpdate() {
-		const testTask = {
-			id: "task-99",
-			title: "Aus SvelteKit gesendet!",
-			status: "ToDo",
-			priority: "Normal",
-			markdown_content: "# Hello from SvelteKit\nDas hier fliegt jetzt ins P2P-Netz."
-		};
+        // 2. Bereits existierende lokale Tasks von Festplatte laden
+        try {
+            const tasks: any[] = await invoke('get_all_tasks');
+            distributeTasks(tasks);
+        } catch (e) {
+            statusMessage = `Ladefehler: ${e}`;
+        }
 
-		try {
-			await invoke('update_task_from_ui', { task: testTask });
-			statusMessage = "➔ An P2P-Netzwerk übergeben!";
-		} catch (err) {
-			statusMessage = `Fehler: ${err}`;
-		}
-	}
+        // 3. Auf P2P-Live-Updates von Peers hören
+        const unlisten = await listen('p2p-task-update', (event) => {
+            const updatedTask: any = event.payload;
+            applyTaskUpdateToUI(updatedTask);
+            statusMessage = `Task '${updatedTask.title}' via P2P aktualisiert!`;
+        });
 
-	async function fetchLocalPeerInfo() {
-		try {
-			const info: any = await invoke('get_local_peer_info');
-			localPeerId = info;
-		} catch (err) {
-			statusMessage = `Fehler beim Abrufen der Peer-Info: ${err}`;
-		}
-	}
+        return () => { unlisten(); };
+    });
+
+    // Verteilt ein flaches Task-Array auf die 3 Spalten
+    function distributeTasks(taskList: any[]) {
+        columns.ToDo.items = [];
+        columns.InProgress.items = [];
+        columns.Done.items = [];
+        taskList.forEach(t => {
+            if (columns[t.status]) columns[t.status].items.push(t);
+        });
+        columns = columns;
+    }
+
+    // Aktualisiert oder fügt einen einzelnen Task in die richtige Spalte ein
+    function applyTaskUpdateToUI(task: any) {
+        Object.keys(columns).forEach(key => {
+            columns[key].items = columns[key].items.filter(item => item.id !== task.id);
+        });
+        columns[task.status].items.push(task);
+        columns = columns;
+    }
+
+    // Task lokal erstellen und ins P2P-Netzwerk jagen
+    async function createTask() {
+        if (!newTaskTitle.trim()) return;
+
+        const task = {
+            id: `task-${Date.now()}`, // Eindeutige ID generieren
+            title: newTaskTitle,
+            status: 'ToDo',
+			priority: 'Normal',
+            markdown_content: newTaskContent
+        };
+
+        try {
+            await invoke('update_task_from_ui', { task });
+            applyTaskUpdateToUI(task); // Direkt ins UI zeichnen
+            newTaskTitle = '';
+            newTaskContent = '';
+            statusMessage = 'Task erfolgreich erstellt und gefunkt!';
+        } catch (e) {
+            statusMessage = `Fehler beim Erstellen: ${e}`;
+        }
+    }
+
+    // Drag & Drop Handler
+    function handleDndConsider(columnId: string, e: CustomEvent) {
+        columns[columnId].items = e.detail.items;
+    }
+
+    async function handleDndFinalize(columnId: string, e: CustomEvent) {
+        columns[columnId].items = e.detail.items;
+        columns = columns;
+
+        const triggeredId = e.detail.info.triggerId;
+        const task = columns[columnId].items.find(item => item.id === triggeredId);
+        
+        if (task && task.status !== columnId) {
+            task.status = columnId; // Neuen Status zuweisen
+            await invoke('update_task_from_ui', { task }); // In Rust speichern & via P2P senden
+        }
+    }
+
+    async function connectPeer() {
+        try {
+            statusMessage = 'Wähle Peer an...';
+            await invoke('connect_to_peer', { address: targetPeerAddress });
+            statusMessage = 'Verbindungsanforderung gesendet.';
+        } catch (e) {
+            statusMessage = `Verbindungsfehler: ${e}`;
+        }
+    }
 </script>
 
-<main class="container">
-	<h1>IronMD – P2P Kanban</h1>
-	<p class="status">Status: {statusMessage}</p>
+<main class="app">
+    <header class="app-header">
+        <div class="title-zone">
+            <h1>IronMD Dezentral 🌌</h1>
+            <p class="status"><strong>Status:</strong> {statusMessage}</p>
+        </div>
+        <div class="p2p-panel">
+            <div class="info-row">
+                <span>Deine Adresse:</span>
+                <input type="text" readonly value={localPeerAddress} on:click={(e) => e.target.select()} />
+            </div>
+            <div class="connect-row">
+                <input type="text" bind:value={targetPeerAddress} placeholder="Peer Multiaddr eingeben..." />
+                <button on:click={connectPeer}>Connect</button>
+            </div>
+        </div>
+    </header>
 
-	<section>
-		<button on:click={fetchLocalPeerInfo}>Fetch Local Peer Info</button>
-		<p>Your Peer ID and Address: {localPeerId}</p>
-	</section>
+    <section class="task-creator">
+        <h3>Neuen Task anlegen</h3>
+        <div class="form-row">
+            <input type="text" class="input-title" bind:value={newTaskTitle} placeholder="Titel..." />
+            <textarea class="textarea-content" bind:value={newTaskContent} placeholder="Markdown Inhalt..."></textarea>
+            <button class="btn-create" on:click={createTask}>Hinzufügen & Senden</button>
+        </div>
+    </section>
 
-	<section class="p2p-actions">
-		<h3>1. Mit Peer verbinden</h3>
-		<input type="text" bind:value={peerAddressInput} placeholder="/ip4/127.0.0.1/tcp/..." />
-		<button on:click={connectPeer}>Verbinden</button>
-	</section>
-
-	<section class="kanban-actions">
-		<h3>2. Aktion ausführen</h3>
-		<button on:click={sendTestUpdate} class="btn-primary">
-			Simuliere Task-Änderung (P2P Senden)
-		</button>
-	</section>
-
-	<section class="task-list">
-		<h3>Empfangene Tasks:</h3>
-		{#if receivedTasks.length === 0}
-			<p>Warte auf P2P-Daten...</p>
-		{:else}
-			{#each receivedTasks as task}
-				<div class="card">
-					<h4>{task.title} <span class="badge">{task.status}</span></h4>
-					<p><strong>Priorität:</strong> {task.priority}</p>
-					<pre>{task.markdown_content}</pre>
-				</div>
-			{/each}
-		{/if}
-	</section>
+    <div class="board">
+        {#each Object.keys(columns) as colKey}
+            <div class="column">
+                <h2>{columns[colKey].name} <span class="counter">{columns[colKey].items.length}</span></h2>
+                <div 
+                    class="dropzone"
+                    use:dndzone={{ items: columns[colKey].items, flipDurationMs: 200, type: 'tasks' }}
+                    on:consider={(e) => handleDndConsider(colKey, e)}
+                    on:finalize={(e) => handleDndFinalize(colKey, e)}
+                >
+                    {#each columns[colKey].items as item (item.id)}
+                        <div class="card">
+                            <h4>{item.title}</h4>
+                            {#if item.markdown_content}
+                                <p class="desc">{item.markdown_content}</p>
+                            {/if}
+                        </div>
+                    {/each}
+                </div>
+            </div>
+        {/each}
+    </div>
 </main>
