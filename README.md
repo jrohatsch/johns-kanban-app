@@ -1,21 +1,5 @@
-# sv
+# SvelteKit
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
-
-## Creating a project
-
-If you're seeing this, you've probably already done this step. Congrats!
-
-```sh
-# create a new project
-npx sv create my-app
-```
-
-To recreate this project with the same configuration:
-
-```sh
-# recreate this project
-npx sv@0.16.1 create --template minimal --types ts --install npm .
 ```
 
 ## Developing
@@ -37,6 +21,18 @@ To create a production version of your app:
 npm run build
 ```
 
-You can preview the production build with `npm run preview`.
+# tauri + SvelteKit
 
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+## Developing
+
+```sh
+cargo tauri dev
+```
+
+## Building whole app
+
+```sh
+npm run build
+cargo tauri build
+```
+
