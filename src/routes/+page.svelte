@@ -5,10 +5,9 @@
     import { dndzone } from 'svelte-dnd-action';
     import '../app.css';
 
-    // P2P Verbindungsdaten
-    let localPeerAddress = 'Lade Adresse...';
-    let targetPeerAddress = '';
+    // Statusvariablen für den REST-Sync
     let statusMessage = 'Bereit.';
+    let isSyncing = false;
 
     // Felder für neue Tasks
     let newTaskTitle = '';
@@ -22,30 +21,29 @@
     };
 
     onMount(async () => {
-        // 1. Eigene P2P-Adresse aus Rust abfragen für die UI
-        try {
-            localPeerAddress = await invoke('get_local_peer_info');
-        } catch (e) {
-            localPeerAddress = 'Fehler beim Abrufen';
-        }
+        // 1. Kaltstart: Bereits existierende lokale Tasks von Festplatte laden
+        await loadLocalTasks();
 
-        // 2. Bereits existierende lokale Tasks von Festplatte laden
+        // 2. Auf automatische Hintergrund-Updates vom REST-Server hören
+        // Hört auf das Event 'git-tasks-refresh', das wir in der main.rs emitten
+        const unlisten = await listen('git-tasks-refresh', (event) => {
+            const allTasks: any = event.payload;
+            distributeTasks(allTasks);
+            statusMessage = "Board automatisch mit Server synchronisiert!";
+        });
+
+        return () => { unlisten(); };
+    });
+
+    // Hilfsfunktion zum Laden der lokalen Daten von der Festplatte
+    async function loadLocalTasks() {
         try {
             const tasks: any[] = await invoke('get_all_tasks');
             distributeTasks(tasks);
         } catch (e) {
             statusMessage = `Ladefehler: ${e}`;
         }
-
-        // 3. Auf P2P-Live-Updates von Peers hören
-        const unlisten = await listen('p2p-task-update', (event) => {
-            const updatedTask: any = event.payload;
-            applyTaskUpdateToUI(updatedTask);
-            statusMessage = `Task '${updatedTask.title}' via P2P aktualisiert!`;
-        });
-
-        return () => { unlisten(); };
-    });
+    }
 
     // Verteilt ein flaches Task-Array auf die 3 Spalten
     function distributeTasks(taskList: any[]) {
@@ -58,7 +56,7 @@
         columns = columns;
     }
 
-    // Aktualisiert oder fügt einen einzelnen Task in die richtige Spalte ein
+    // Aktualisiert oder fügt einen einzelnen Task im UI ein (für schnelles Feedback)
     function applyTaskUpdateToUI(task: any) {
         Object.keys(columns).forEach(key => {
             columns[key].items = columns[key].items.filter(item => item.id !== task.id);
@@ -67,7 +65,7 @@
         columns = columns;
     }
 
-    // Task lokal erstellen und ins P2P-Netzwerk jagen
+    // Task lokal erstellen und per HTTP POST hochladen
     async function createTask() {
         if (!newTaskTitle.trim()) return;
 
@@ -75,18 +73,33 @@
             id: `task-${Date.now()}`, // Eindeutige ID generieren
             title: newTaskTitle,
             status: 'ToDo',
-			priority: 'Normal',
+            // 'priority' entfernt, da es im Rust-Struct nicht existiert
             markdown_content: newTaskContent
         };
 
         try {
+            applyTaskUpdateToUI(task); // Sofort ins UI zeichnen (Instant-Feedback)
             await invoke('update_task_from_ui', { task });
-            applyTaskUpdateToUI(task); // Direkt ins UI zeichnen
             newTaskTitle = '';
             newTaskContent = '';
-            statusMessage = 'Task erfolgreich erstellt und gefunkt!';
+            statusMessage = 'Task gespeichert und an Server übertragen!';
         } catch (e) {
             statusMessage = `Fehler beim Erstellen: ${e}`;
+        }
+    }
+
+    // Manueller Sync-Button (Triggert HTTP GET)
+    async function manuallySync() {
+        isSyncing = true;
+        statusMessage = "Synchronisiere mit Server...";
+        try {
+            const freshTasks: any[] = await invoke('trigger_manual_sync');
+            distributeTasks(freshTasks);
+            statusMessage = "Erfolgreich synchronisiert!";
+        } catch (e) {
+            statusMessage = `Sync-Fehler: ${e}`;
+        } finally {
+            isSyncing = false;
         }
     }
 
@@ -104,17 +117,12 @@
         
         if (task && task.status !== columnId) {
             task.status = columnId; // Neuen Status zuweisen
-            await invoke('update_task_from_ui', { task }); // In Rust speichern & via P2P senden
-        }
-    }
-
-    async function connectPeer() {
-        try {
-            statusMessage = 'Wähle Peer an...';
-            await invoke('connect_to_peer', { address: targetPeerAddress });
-            statusMessage = 'Verbindungsanforderung gesendet.';
-        } catch (e) {
-            statusMessage = `Verbindungsfehler: ${e}`;
+            statusMessage = "Verschiebe Karte & synce...";
+            try {
+                await invoke('update_task_from_ui', { task }); // In Rust speichern & per HTTP senden
+            } catch (e) {
+                statusMessage = `Sync-Fehler bei Verschiebung: ${e}`;
+            }
         }
     }
 </script>
@@ -122,18 +130,13 @@
 <main class="app">
     <header class="app-header">
         <div class="title-zone">
-            <h1>IronMD Dezentral 🌌</h1>
+            <h1>IronMD Board 🛠️</h1>
             <p class="status"><strong>Status:</strong> {statusMessage}</p>
         </div>
-        <div class="p2p-panel">
-            <div class="info-row">
-                <span>Deine Adresse:</span>
-                <input type="text" readonly value={localPeerAddress} on:click={(e) => e.target.select()} />
-            </div>
-            <div class="connect-row">
-                <input type="text" bind:value={targetPeerAddress} placeholder="Peer Multiaddr eingeben..." />
-                <button on:click={connectPeer}>Connect</button>
-            </div>
+        <div class="sync-panel">
+            <button class="btn-sync" disabled={isSyncing} on:click={manuallySync}>
+                {isSyncing ? 'Synchronisiere...' : 'Jetzt synchronisieren 🔄'}
+            </button>
         </div>
     </header>
 
@@ -142,7 +145,7 @@
         <div class="form-row">
             <input type="text" class="input-title" bind:value={newTaskTitle} placeholder="Titel..." />
             <textarea class="textarea-content" bind:value={newTaskContent} placeholder="Markdown Inhalt..."></textarea>
-            <button class="btn-create" on:click={createTask}>Hinzufügen & Senden</button>
+            <button class="btn-create" on:click={createTask}>Hinzufügen</button>
         </div>
     </section>
 

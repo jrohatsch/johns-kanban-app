@@ -23,13 +23,11 @@ tauri-plugin-shell = "2.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 serde_yaml = "0.9"
-futures = "0.3"
 
 # WICHTIG: Tokio braucht das "full" Feature, damit spawn und select! funktionieren
 tokio = { version = "1.0", features = ["full"] }
-
-# WICHTIG: Libp2p braucht alle Protokoll-Features, die wir im Code nutzen
-libp2p = { version = "0.54", features = ["tokio", "gossipsub", "kad", "tcp", "noise", "yamux", "macros"] }
+reqwest = { version = "0.12", features = ["json"] }
+gray_matter = "0.3.2"
 
 # DIESE BEIDEN ZEILEN BEHEBEN DEINEN AKTUELLEN FEHLER:
 tauri-plugin-log = "2.0"
