@@ -29,7 +29,7 @@ struct TaskFrontmatter {
 
 
 // Synchronization Server with other Peers
-const SERVER_URL: &str = "http://localhost:8080/api/tasks";
+const SERVER_URL: &str = "http://192.168.178.139:8080/api/tasks";
 
 fn save_task_to_local_disk(task: &KanbanTask) -> Result<(), std::io::Error> {
     let tasks_dir = std::path::Path::new("tasks");
@@ -105,14 +105,14 @@ fn get_all_tasks() -> Result<Vec<KanbanTask>, String> {
 
 #[tauri::command]
 async fn update_task_from_ui(task: KanbanTask) -> Result<(), String> {
-    println!("📝 UI updated task: {}", task.title);
+    println!("UI updated task: {}", task.title);
     println!("   ID: {}", task.id);
     println!("   Status: {:?}", task.status);
     println!("   Content: {}", task.markdown_content);
 
     save_task_to_local_disk(&task).map_err(|e| {
         let err_msg = format!("Error saving to disk: {}", e);
-        println!("❌ {}", err_msg);
+        println!("{}", err_msg);
         err_msg
     })?;
 
@@ -128,7 +128,7 @@ async fn update_task_from_ui(task: KanbanTask) -> Result<(), String> {
         }
         Err(e) => {
             let err_msg = format!("Server unreachable (saved locally): {}", e);
-            println!("⚠️ {}", err_msg);
+            println!("{}", err_msg);
             Ok(()) // Still return OK since we saved locally
         }
     }
@@ -148,7 +148,14 @@ async fn trigger_manual_sync() -> Result<Vec<KanbanTask>, String> {
         let _ = save_task_to_local_disk(task);
     }
 
-    Ok(remote_tasks)
+    return Ok(remote_tasks)
+}
+
+// TODO add command to specify server url from the UI
+#[tauri::command]
+async fn update_server_url(serverUrl: &str) -> Result<String,String> {
+    println!("HELLLO");
+    return Ok(serverUrl.to_string())
 }
 
 #[tokio::main]
@@ -156,7 +163,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let app = tauri::Builder
         ::default()
         .invoke_handler(
-            tauri::generate_handler![get_all_tasks, update_task_from_ui, trigger_manual_sync]
+            tauri::generate_handler![get_all_tasks, update_task_from_ui, trigger_manual_sync, update_server_url]
         )
         .build(tauri::generate_context!())
         .expect("Fehler beim Starten von Tauri");
@@ -166,7 +173,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     tokio::spawn(async move {
         let client = reqwest::Client::new();
         loop {
-            tokio::time::sleep(Duration::from_secs(10)).await;
+            tokio::time::sleep(Duration::from_secs(5)).await;
 
             if let Ok(response) = client.get(SERVER_URL).send().await {
                 if let Ok(remote_tasks) = response.json::<Vec<KanbanTask>>().await {
@@ -182,3 +189,5 @@ async fn main() -> Result<(), Box<dyn Error>> {
     app.run(|_, _| {});
     Ok(())
 }
+
+

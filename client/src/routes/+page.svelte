@@ -18,6 +18,9 @@
         Done: { id: 'Done', name: 'Erledigt', items: [] }
     };
 
+    // Server URL
+    let serverUrl = 'localhost:8080'
+
     onMount(async () => {
         // 1. Kaltstart: Bereits existierende lokale Tasks von Festplatte laden
         await loadLocalTasks();
@@ -103,6 +106,7 @@
     async function manuallySync() {
         isSyncing = true;
         try {
+            await invoke('update_server_url', { serverUrl });
             const freshTasks: any[] = await invoke('trigger_manual_sync');
             distributeTasks(freshTasks);
         } catch (e) {
@@ -161,11 +165,13 @@
 <main class="app">
     <header class="app-header">
         <div class="title-zone">
-            <h1>IronMD Board 🛠️</h1>
+            <h1>IronMD Board</h1>
         </div>
         <div class="sync-panel">
+            <p>Sync Server URL</p>
+            <textarea bind:value={serverUrl} placeholder="192.168.178.139:8080"></textarea>
             <button class="btn-sync" disabled={isSyncing} on:click={manuallySync}>
-                {isSyncing ? 'Synchronisiere...' : 'Jetzt synchronisieren 🔄'}
+                {isSyncing ? 'Syncing...' : 'Sync now'}
             </button>
         </div>
     </header>
