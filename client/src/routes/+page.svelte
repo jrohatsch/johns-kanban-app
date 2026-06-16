@@ -5,8 +5,6 @@
     import { dndzone } from 'svelte-dnd-action';
     import '../app.css';
 
-    // Statusvariablen für den REST-Sync
-    let statusMessage = 'Bereit.';
     let isSyncing = false;
 
     // Felder für neue Tasks
@@ -29,7 +27,6 @@
         const unlisten = await listen('git-tasks-refresh', (event) => {
             const allTasks: any = event.payload;
             distributeTasks(allTasks);
-            statusMessage = "Board automatisch mit Server synchronisiert!";
         });
 
         return () => { unlisten(); };
@@ -41,7 +38,7 @@
             const tasks: any[] = await invoke('get_all_tasks');
             distributeTasks(tasks);
         } catch (e) {
-            statusMessage = `Ladefehler: ${e}`;
+            console.error("Error on loading local Tasks",e);
         }
     }
 
@@ -51,7 +48,21 @@
         columns.InProgress.items = [];
         columns.Done.items = [];
         taskList.forEach(t => {
-            if (columns[t.status]) columns[t.status].items.push(t);
+            // Normalisiere den Status
+            let normalizedStatus = t.status;
+            if (typeof t.status === 'object') {
+                // Falls Status ein Objekt ist (z.B. {ToDo: null}), extrahiere den Key
+                normalizedStatus = Object.keys(t.status)[0];
+            }
+            console.log(`Task "${t.title}" has status "${normalizedStatus}" (original: ${JSON.stringify(t.status)})`);
+            
+            if (columns[normalizedStatus]) {
+                t.status = normalizedStatus; // Speichere den normalisierten Status
+                columns[normalizedStatus].items.push(t);
+                console.log(`✓ Task "${t.title}" added to column "${normalizedStatus}"`);
+            } else {
+                console.warn(`⚠️ Unknown status "${normalizedStatus}" for task "${t.title}". Available: ${Object.keys(columns)}`);
+            }
         });
         columns = columns;
     }
@@ -63,6 +74,7 @@
         });
         columns[task.status].items.push(task);
         columns = columns;
+        console.log(columns);
     }
 
     // Task lokal erstellen und per HTTP POST hochladen
@@ -82,56 +94,74 @@
             await invoke('update_task_from_ui', { task });
             newTaskTitle = '';
             newTaskContent = '';
-            statusMessage = 'Task gespeichert und an Server übertragen!';
         } catch (e) {
-            statusMessage = `Fehler beim Erstellen: ${e}`;
+
         }
     }
 
     // Manueller Sync-Button (Triggert HTTP GET)
     async function manuallySync() {
         isSyncing = true;
-        statusMessage = "Synchronisiere mit Server...";
         try {
             const freshTasks: any[] = await invoke('trigger_manual_sync');
             distributeTasks(freshTasks);
-            statusMessage = "Erfolgreich synchronisiert!";
         } catch (e) {
-            statusMessage = `Sync-Fehler: ${e}`;
         } finally {
             isSyncing = false;
         }
     }
 
-    // Drag & Drop Handler
+    // Drag & Drop Handler for consider event
     function handleDndConsider(columnId: string, e: CustomEvent) {
+        console.log("consider event on column:", columnId);
         columns[columnId].items = e.detail.items;
     }
 
+    // Drag & Drop Handler for finalize event
     async function handleDndFinalize(columnId: string, e: CustomEvent) {
+        console.log("finalize event on column:", columnId);
         columns[columnId].items = e.detail.items;
-        columns = columns;
+        columns = columns; // Trigger reactivity
 
-        const triggeredId = e.detail.info.triggerId;
+        const triggeredId = e.detail.info.id;
+        console.log("Triggered item ID:", e);
+        
+        // Find the task that was moved
         const task = columns[columnId].items.find(item => item.id === triggeredId);
         
-        if (task && task.status !== columnId) {
-            task.status = columnId; // Neuen Status zuweisen
-            statusMessage = "Verschiebe Karte & synce...";
-            try {
-                await invoke('update_task_from_ui', { task }); // In Rust speichern & per HTTP senden
-            } catch (e) {
-                statusMessage = `Sync-Fehler bei Verschiebung: ${e}`;
+        if (task) {
+            console.log("Task found:", task.title, "Current status:", task.status, "New column:", columnId);
+            
+            if (task.status !== columnId) {
+                console.log("Status changed from", task.status, "to", columnId);
+                task.status = columnId;
+                
+                try {
+                    await invoke('update_task_from_ui', { task });
+                    console.log("✓ Task saved with new status");
+                } catch (e) {
+                    console.error("❌ Error saving task:", e);
+                }
             }
+        } else {
+            console.warn("Task not found with ID:", triggeredId);
         }
     }
+
+    const handleConsider = (columnId: string) => (e: CustomEvent) => {
+        handleDndConsider(columnId, e);
+    }
+
+    const handleFinalize = (columnId: string) => (e: CustomEvent) => {
+        handleDndFinalize(columnId, e);
+    } 
+
 </script>
 
 <main class="app">
     <header class="app-header">
         <div class="title-zone">
             <h1>IronMD Board 🛠️</h1>
-            <p class="status"><strong>Status:</strong> {statusMessage}</p>
         </div>
         <div class="sync-panel">
             <button class="btn-sync" disabled={isSyncing} on:click={manuallySync}>
@@ -156,15 +186,12 @@
                 <div 
                     class="dropzone"
                     use:dndzone={{ items: columns[colKey].items, flipDurationMs: 200, type: 'tasks' }}
-                    on:consider={(e) => handleDndConsider(colKey, e)}
-                    on:finalize={(e) => handleDndFinalize(colKey, e)}
+                    on:consider={handleConsider(colKey)}
+                    on:finalize={handleFinalize(colKey)}
                 >
                     {#each columns[colKey].items as item (item.id)}
                         <div class="card">
                             <h4>{item.title}</h4>
-                            {#if item.markdown_content}
-                                <p class="desc">{item.markdown_content}</p>
-                            {/if}
                         </div>
                     {/each}
                 </div>

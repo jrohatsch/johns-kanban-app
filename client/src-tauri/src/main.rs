@@ -6,6 +6,7 @@ use gray_matter::{ engine::YAML, Matter };
 
 // Kanban Structs
 #[derive(Serialize, Deserialize, Debug, Clone)]
+#[serde(rename_all = "PascalCase")]
 enum TaskStatus {
     ToDo,
     InProgress,
@@ -35,10 +36,18 @@ fn save_task_to_local_disk(task: &KanbanTask) -> Result<(), std::io::Error> {
     if !tasks_dir.exists() {
         std::fs::create_dir_all(tasks_dir)?;
     }
+    
+    // Serialize status as string
+    let status_str = match task.status {
+        TaskStatus::ToDo => "ToDo",
+        TaskStatus::InProgress => "InProgress",
+        TaskStatus::Done => "Done",
+    };
+    
     let file_content = format!(
-        "---\ntitle: {}\nstatus: {:?}\n---\n\n{}",
+        "---\ntitle: {}\nstatus: {}\n---\n\n{}",
         task.title,
-        task.status,
+        status_str,
         task.markdown_content
     );
     let file_path = tasks_dir.join(format!("{}.md", task.id));
@@ -51,6 +60,7 @@ fn get_all_tasks() -> Result<Vec<KanbanTask>, String> {
     let tasks_dir = std::path::Path::new("tasks");
 
     if !tasks_dir.exists() {
+        println!("📂 Tasks directory not found");
         return Ok(tasks);
     }
 
@@ -59,22 +69,29 @@ fn get_all_tasks() -> Result<Vec<KanbanTask>, String> {
         for entry in entries.flatten() {
             let path = entry.path();
             if path.extension().and_then(|s| s.to_str()) == Some("md") {
+                println!("📖 Reading file: {}", path.display());
                 if let Ok(content) = std::fs::read_to_string(&path) {
                     // parse markdown file
                     if let Ok(parsed) = matter.parse::<gray_matter::Pod>(&content) {
                         
                         if let Some(pod_data) = parsed.data {
                             // parse task frontmatter data
-                            if let Ok(frontmatter) = pod_data.deserialize::<TaskFrontmatter>() {
-                                // extract id from filename
-                                let id = path.file_stem().unwrap().to_string_lossy().to_string();
+                            match pod_data.deserialize::<TaskFrontmatter>() {
+                                Ok(frontmatter) => {
+                                    // extract id from filename
+                                    let id = path.file_stem().unwrap().to_string_lossy().to_string();
 
-                                tasks.push(KanbanTask {
-                                    id,
-                                    title: frontmatter.title,
-                                    status: frontmatter.status,
-                                    markdown_content: parsed.content.to_string(),
-                                });
+                                    println!("✓ Task loaded: {} (Status: {:?})", frontmatter.title, frontmatter.status);
+                                    tasks.push(KanbanTask {
+                                        id,
+                                        title: frontmatter.title,
+                                        status: frontmatter.status,
+                                        markdown_content: parsed.content.to_string(),
+                                    });
+                                }
+                                Err(e) => {
+                                    println!("❌ Error deserializing {}: {}", path.display(), e);
+                                }
                             }
                         }
                     }
@@ -82,23 +99,39 @@ fn get_all_tasks() -> Result<Vec<KanbanTask>, String> {
             }
         }
     }
+    println!("📊 Total tasks loaded: {}", tasks.len());
     Ok(tasks)
 }
 
 #[tauri::command]
 async fn update_task_from_ui(task: KanbanTask) -> Result<(), String> {
-    println!("UI hat Task geändert: {}", task.title);
+    println!("📝 UI updated task: {}", task.title);
+    println!("   ID: {}", task.id);
+    println!("   Status: {:?}", task.status);
+    println!("   Content: {}", task.markdown_content);
 
-    save_task_to_local_disk(&task).map_err(|e| e.to_string())?;
+    save_task_to_local_disk(&task).map_err(|e| {
+        let err_msg = format!("Error saving to disk: {}", e);
+        println!("❌ {}", err_msg);
+        err_msg
+    })?;
 
     let client = reqwest::Client::new();
-    let _ = client
+    match client
         .post(SERVER_URL)
         .json(&task)
         .send().await
-        .map_err(|e| format!("Server nicht erreichbar (lokal gespeichert): {}", e))?;
-
-    Ok(())
+    {
+        Ok(response) => {
+            println!("✓ Task sent to server (Status: {})", response.status());
+            Ok(())
+        }
+        Err(e) => {
+            let err_msg = format!("Server unreachable (saved locally): {}", e);
+            println!("⚠️ {}", err_msg);
+            Ok(()) // Still return OK since we saved locally
+        }
+    }
 }
 
 #[tauri::command]
