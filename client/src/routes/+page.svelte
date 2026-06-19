@@ -3,163 +3,161 @@
     import { invoke } from '@tauri-apps/api/core';
     import { listen } from '@tauri-apps/api/event';
     import { dndzone } from 'svelte-dnd-action';
+    import { marked } from 'marked';
+    import TurndownService from 'turndown';
     import '../app.css';
 
     let isSyncing = false;
-
-    // Felder für neue Tasks
     let newTaskTitle = '';
     let newTaskContent = '';
+    let selectedTask: any = null; 
+    let editorHtmlContent = ''; 
 
-    // Spalten-Struktur für das Board
+    const turndownService = new TurndownService();
+
     let columns = {
-        ToDo: { id: 'ToDo', name: 'Zu erledigen', items: [] },
-        InProgress: { id: 'InProgress', name: 'In Arbeit', items: [] },
-        Done: { id: 'Done', name: 'Erledigt', items: [] }
+        ToDo: { id: 'ToDo', name: 'To Do', items: [] },
+        InProgress: { id: 'InProgress', name: 'In Progress', items: [] },
+        Done: { id: 'Done', name: 'Done', items: [] }
     };
 
-    // Server URL
-    let server_url = 'localhost:8080'
+    let serverUrl = 'localhost:8080';
+    let localOnly = true;
+
+    $: if (typeof window !== 'undefined') {
+        window.localStorage.setItem('ironmd-local-only', String(localOnly));
+    }
 
     onMount(async () => {
-        // 1. Kaltstart: Bereits existierende lokale Tasks von Festplatte laden
-        await loadLocalTasks();
+        const savedLocalOnly = window.localStorage.getItem('ironmd-local-only');
+        if (savedLocalOnly !== null) {
+            localOnly = savedLocalOnly === 'true';
+        }
 
-        // 2. Auf automatische Hintergrund-Updates vom REST-Server hören
-        // Hört auf das Event 'git-tasks-refresh', das wir in der main.rs emitten
+        await loadLocalTasks();
         const unlisten = await listen('git-tasks-refresh', (event) => {
             const allTasks: any = event.payload;
             distributeTasks(allTasks);
+            
+            if (selectedTask) {
+                const updated = allTasks.find(t => t.id === selectedTask.id);
+                if (updated && updated.markdown_content !== selectedTask.markdown_content) {
+                    selectedTask.markdown_content = updated.markdown_content;
+                    editorHtmlContent = marked.parse(updated.markdown_content);
+                }
+            }
         });
-
         return () => { unlisten(); };
     });
 
-    // Hilfsfunktion zum Laden der lokalen Daten von der Festplatte
-    async function loadLocalTasks() {
+    async function openEditor(item: any) {
+        selectedTask = { ...item };
+        editorHtmlContent = await marked.parse(selectedTask.markdown_content || '');
+    }
+
+    async function saveTaskEdits() {
+        if (!selectedTask) return;
         try {
-            const tasks: any[] = await invoke('get_all_tasks');
-            distributeTasks(tasks);
+            selectedTask.markdown_content = turndownService.turndown(editorHtmlContent);
+
+            await invoke('update_task_from_ui', { task: selectedTask });
+            try { 
+                await invoke('save_private_note_from_ui', { id: selectedTask.id, note: selectedTask.private_note || '' }); 
+            } catch (n) {
+                // Ignore if command is missing
+            }
+            
+            applyTaskUpdateToUI(selectedTask);
+            selectedTask = null;
         } catch (e) {
-            console.error("Error on loading local Tasks",e);
+            console.error("Error saving edits:", e);
         }
     }
 
-    // Verteilt ein flaches Task-Array auf die 3 Spalten
+    async function loadLocalTasks() {
+        try { 
+            const tasks: any[] = await invoke('get_all_tasks'); 
+            distributeTasks(tasks); 
+        } catch (e) { 
+            console.error(e); 
+        }
+    }
+
     function distributeTasks(taskList: any[]) {
-        columns.ToDo.items = [];
-        columns.InProgress.items = [];
+        columns.ToDo.items = []; 
+        columns.InProgress.items = []; 
         columns.Done.items = [];
         taskList.forEach(t => {
-            // Normalisiere den Status
-            let normalizedStatus = t.status;
-            if (typeof t.status === 'object') {
-                // Falls Status ein Objekt ist (z.B. {ToDo: null}), extrahiere den Key
-                normalizedStatus = Object.keys(t.status)[0];
-            }
-            console.log(`Task "${t.title}" has status "${normalizedStatus}" (original: ${JSON.stringify(t.status)})`);
-            
-            if (columns[normalizedStatus]) {
-                t.status = normalizedStatus; // Speichere den normalisierten Status
-                columns[normalizedStatus].items.push(t);
-                console.log(`✓ Task "${t.title}" added to column "${normalizedStatus}"`);
-            } else {
-                console.warn(`⚠️ Unknown status "${normalizedStatus}" for task "${t.title}". Available: ${Object.keys(columns)}`);
+            let normalizedStatus = typeof t.status === 'object' ? Object.keys(t.status)[0] : t.status;
+            if (columns[normalizedStatus]) { 
+                t.status = normalizedStatus; 
+                columns[normalizedStatus].items.push(t); 
             }
         });
         columns = columns;
     }
 
-    // Aktualisiert oder fügt einen einzelnen Task im UI ein (für schnelles Feedback)
     function applyTaskUpdateToUI(task: any) {
-        Object.keys(columns).forEach(key => {
-            columns[key].items = columns[key].items.filter(item => item.id !== task.id);
+        Object.keys(columns).forEach(key => { 
+            columns[key].items = columns[key].items.filter(item => item.id !== task.id); 
         });
-        columns[task.status].items.push(task);
+        columns[task.status].items.push(task); 
         columns = columns;
-        console.log(columns);
     }
 
-    // Task lokal erstellen und per HTTP POST hochladen
     async function createTask() {
         if (!newTaskTitle.trim()) return;
-
-        const task = {
-            id: `task-${Date.now()}`, // Eindeutige ID generieren
-            title: newTaskTitle,
-            status: 'ToDo',
-            // 'priority' entfernt, da es im Rust-Struct nicht existiert
-            markdown_content: newTaskContent
-        };
-
-        try {
-            applyTaskUpdateToUI(task); // Sofort ins UI zeichnen (Instant-Feedback)
-            await invoke('update_task_from_ui', { task });
-            newTaskTitle = '';
-            newTaskContent = '';
+        const task = { id: `task-${Date.now()}`, title: newTaskTitle, status: 'ToDo', markdown_content: newTaskContent, private_note: '' };
+        try { 
+            applyTaskUpdateToUI(task); 
+            await invoke('update_task_from_ui', { task }); 
+            newTaskTitle = ''; 
+            newTaskContent = ''; 
         } catch (e) {
-
+            console.error(e);
         }
     }
 
-    // Manueller Sync-Button (Triggert HTTP GET)
     async function manuallySync() {
         isSyncing = true;
         try {
-            await invoke('update_server_url', { serverUrl: server_url });
+            await invoke('update_server_url', { serverUrl: serverUrl });
             const freshTasks: any[] = await invoke('trigger_manual_sync');
             distributeTasks(freshTasks);
         } catch (e) {
-        } finally {
-            isSyncing = false;
+            console.error(e);
+        } finally { 
+            isSyncing = false; 
         }
     }
 
-    // Drag & Drop Handler for consider event
     function handleDndConsider(columnId: string, e: CustomEvent) {
-        console.log("consider event on column:", columnId);
         columns[columnId].items = e.detail.items;
     }
 
-    // Drag & Drop Handler for finalize event
     async function handleDndFinalize(columnId: string, e: CustomEvent) {
-        console.log("finalize event on column:", columnId);
         columns[columnId].items = e.detail.items;
-        columns = columns; // Trigger reactivity
+        columns = columns;
 
         const triggeredId = e.detail.info.id;
-        console.log("Triggered item ID:", e);
-        
-        // Find the task that was moved
         const task = columns[columnId].items.find(item => item.id === triggeredId);
         
-        if (task) {
-            console.log("Task found:", task.title, "Current status:", task.status, "New column:", columnId);
-            
-            if (task.status !== columnId) {
-                console.log("Status changed from", task.status, "to", columnId);
-                task.status = columnId;
-                
-                try {
-                    await invoke('update_task_from_ui', { task });
-                    console.log("✓ Task saved with new status");
-                } catch (e) {
-                    console.error("❌ Error saving task:", e);
-                }
+        if (task && task.status !== columnId) { 
+            task.status = columnId; 
+            try {
+                await invoke('update_task_from_ui', { task }); 
+            } catch (err) {
+                console.error("Error updating task status via invocation:", err);
             }
-        } else {
-            console.warn("Task not found with ID:", triggeredId);
         }
     }
 
-    const handleConsider = (columnId: string) => (e: CustomEvent) => {
-        handleDndConsider(columnId, e);
+    const handleConsider = (columnId: string) => (e: CustomEvent) => handleDndConsider(columnId, e);
+    const handleFinalize = (columnId: string) => (e: CustomEvent) => handleDndFinalize(columnId, e);
+
+    function execCmd(command: string, value: string = '') {
+        document.execCommand(command, false, value);
     }
-
-    const handleFinalize = (columnId: string) => (e: CustomEvent) => {
-        handleDndFinalize(columnId, e);
-    } 
-
 </script>
 
 <main class="app">
@@ -167,21 +165,25 @@
         <div class="title-zone">
             <h1>IronMD Board</h1>
         </div>
-        <div class="sync-panel">
-            <p>Sync Server URL</p>
-            <textarea bind:value={server_url} placeholder="192.168.178.139:8080"></textarea>
-            <button class="btn-sync" disabled={isSyncing} on:click={manuallySync}>
-                {isSyncing ? 'Syncing...' : 'Sync now'}
+        <div class="sync-panel-toggle">
+            <button class="btn-toggle" type="button" on:click={() => localOnly = !localOnly}>
+                {localOnly ? 'Local Only' : 'Sync Mode'}
             </button>
+            {#if !localOnly}
+                    <input bind:value={serverUrl} placeholder="192.168.178.139:8080" />
+                    <button class="btn-sync" disabled={isSyncing} on:click={manuallySync}>
+                        {isSyncing ? 'Syncing...' : 'Sync now'}
+                    </button>
+                
+            {/if}
         </div>
     </header>
 
     <section class="task-creator">
-        <h3>Neuen Task anlegen</h3>
+        <h3>Create New Task</h3>
         <div class="form-row">
-            <input type="text" class="input-title" bind:value={newTaskTitle} placeholder="Titel..." />
-            <textarea class="textarea-content" bind:value={newTaskContent} placeholder="Markdown Inhalt..."></textarea>
-            <button class="btn-create" on:click={createTask}>Hinzufügen</button>
+            <input type="text" class="input-title" bind:value={newTaskTitle} placeholder="Title..." />
+            <button class="btn-create" on:click={createTask}>Add Task</button>
         </div>
     </section>
 
@@ -189,19 +191,63 @@
         {#each Object.keys(columns) as colKey}
             <div class="column">
                 <h2>{columns[colKey].name} <span class="counter">{columns[colKey].items.length}</span></h2>
-                <div 
-                    class="dropzone"
-                    use:dndzone={{ items: columns[colKey].items, flipDurationMs: 200, type: 'tasks' }}
-                    on:consider={handleConsider(colKey)}
+                <div class="dropzone" 
+                    use:dndzone={{ items: columns[colKey].items, flipDurationMs: 200, type: 'tasks' }} 
+                    on:consider={handleConsider(colKey)} 
                     on:finalize={handleFinalize(colKey)}
                 >
                     {#each columns[colKey].items as item (item.id)}
-                        <div class="card">
+                        <button class="card" on:click={() => openEditor(item)} role="button" tabindex="0">
                             <h4>{item.title}</h4>
-                        </div>
+                        </button>
                     {/each}
                 </div>
             </div>
         {/each}
     </div>
+
+    {#if selectedTask}
+        <div class="modal-backdrop" 
+            on:click={() => selectedTask = null} 
+            role="button" tabindex="-1" 
+            on:keydown={e=>{
+                if(e.key == "Escape") {
+                    selectedTask = null;
+                }
+            }}>
+            <div class="modal-content" on:click|stopPropagation>
+                <header class="modal-header">
+                    <input type="text" class="edit-title" bind:value={selectedTask.title} />
+                    <span class="task-id-badge">{selectedTask.id}</span>
+                </header>
+
+                <div class="toolbar">
+                    <button on:click={() => execCmd('bold')}><b>B</b></button>
+                    <button on:click={() => execCmd('italic')}><i>I</i></button>
+                    <button on:click={() => execCmd('formatBlock', '<h1>')}>H1</button>
+                    <button on:click={() => execCmd('formatBlock', '<h2>')}>H2</button>
+                    <button on:click={() => execCmd('formatBlock', '<h3>')}>H3</button>
+                    <button on:click={() => execCmd('insertUnorderedList')}>List</button>
+                    <button on:click={() => execCmd('insertOrderedList')}>1. List</button>
+                </div>
+
+                <div class="editor-workspace">
+                    <div class="editor-pane">
+                        <label for="rich-editor">Document Content</label>
+                        <div 
+                            id="rich-editor"
+                            class="wysiwyg-contenteditable"
+                            contenteditable="true"
+                            bind:innerHTML={editorHtmlContent}
+                        ></div>
+                    </div>
+                </div>
+
+                <footer class="modal-actions">
+                    <button class="btn-cancel" on:click={() => selectedTask = null}>Cancel</button>
+                    <button class="btn-save" on:click={saveTaskEdits}>Save Changes</button>
+                </footer>
+            </div>
+        </div>
+    {/if}
 </main>
