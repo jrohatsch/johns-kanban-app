@@ -1,7 +1,8 @@
 use std::error::Error;
+use std::sync::Mutex;
 use std::time::Duration;
 use serde::{ Deserialize, Serialize };
-use tauri::Emitter; // 'Manager' gelöscht, um die Warnung zu beheben
+use tauri::{Emitter, Manager}; 
 use gray_matter::{ engine::YAML, Matter };
 
 // Kanban Structs
@@ -28,8 +29,25 @@ struct TaskFrontmatter {
 }
 
 
-// Synchronization Server with other Peers
-const SERVER_URL: &str = "http://192.168.178.139:8080/api/tasks";
+// Global Appstate
+struct AppState {
+    server_address: Mutex<String>,
+}
+
+
+impl AppState {
+    fn default() -> AppState {
+        return AppState {
+            server_address: Mutex::new("localhost:8080".to_string()),
+        }
+    }
+
+    fn tasks_api(&self) -> String {
+        let server_address = self.server_address.lock().unwrap();
+        format!("http://{}/api/tasks", server_address)
+    }
+}
+
 
 fn save_task_to_local_disk(task: &KanbanTask) -> Result<(), std::io::Error> {
     let tasks_dir = std::path::Path::new("tasks");
@@ -60,7 +78,7 @@ fn get_all_tasks() -> Result<Vec<KanbanTask>, String> {
     let tasks_dir = std::path::Path::new("tasks");
 
     if !tasks_dir.exists() {
-        println!("📂 Tasks directory not found");
+        println!("Tasks directory not found!");
         return Ok(tasks);
     }
 
@@ -69,7 +87,7 @@ fn get_all_tasks() -> Result<Vec<KanbanTask>, String> {
         for entry in entries.flatten() {
             let path = entry.path();
             if path.extension().and_then(|s| s.to_str()) == Some("md") {
-                println!("📖 Reading file: {}", path.display());
+                println!("Reading file: {}", path.display());
                 if let Ok(content) = std::fs::read_to_string(&path) {
                     // parse markdown file
                     if let Ok(parsed) = matter.parse::<gray_matter::Pod>(&content) {
@@ -81,7 +99,7 @@ fn get_all_tasks() -> Result<Vec<KanbanTask>, String> {
                                     // extract id from filename
                                     let id = path.file_stem().unwrap().to_string_lossy().to_string();
 
-                                    println!("✓ Task loaded: {} (Status: {:?})", frontmatter.title, frontmatter.status);
+                                    println!("Task loaded: {} (Status: {:?})", frontmatter.title, frontmatter.status);
                                     tasks.push(KanbanTask {
                                         id,
                                         title: frontmatter.title,
@@ -90,7 +108,7 @@ fn get_all_tasks() -> Result<Vec<KanbanTask>, String> {
                                     });
                                 }
                                 Err(e) => {
-                                    println!("❌ Error deserializing {}: {}", path.display(), e);
+                                    println!("Error deserializing {}: {}", path.display(), e);
                                 }
                             }
                         }
@@ -99,12 +117,12 @@ fn get_all_tasks() -> Result<Vec<KanbanTask>, String> {
             }
         }
     }
-    println!("📊 Total tasks loaded: {}", tasks.len());
+    println!("Total tasks loaded: {}", tasks.len());
     Ok(tasks)
 }
 
 #[tauri::command]
-async fn update_task_from_ui(task: KanbanTask) -> Result<(), String> {
+async fn update_task_from_ui(state: tauri::State<'_,AppState>, task: KanbanTask) -> Result<(), String> {
     println!("UI updated task: {}", task.title);
     println!("   ID: {}", task.id);
     println!("   Status: {:?}", task.status);
@@ -118,12 +136,12 @@ async fn update_task_from_ui(task: KanbanTask) -> Result<(), String> {
 
     let client = reqwest::Client::new();
     match client
-        .post(SERVER_URL)
+        .post(state.tasks_api())
         .json(&task)
         .send().await
     {
         Ok(response) => {
-            println!("✓ Task sent to server (Status: {})", response.status());
+            println!("Task sent to server (Status: {})", response.status());
             Ok(())
         }
         Err(e) => {
@@ -135,9 +153,9 @@ async fn update_task_from_ui(task: KanbanTask) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn trigger_manual_sync() -> Result<Vec<KanbanTask>, String> {
+async fn trigger_manual_sync(state: tauri::State<'_,AppState>) -> Result<Vec<KanbanTask>, String> {
     let response = reqwest
-        ::get(SERVER_URL).await
+        ::get(state.tasks_api()).await
         .map_err(|e| format!("Fehler beim Server-Abruf: {}", e))?;
 
     let remote_tasks: Vec<KanbanTask> = response
@@ -151,22 +169,33 @@ async fn trigger_manual_sync() -> Result<Vec<KanbanTask>, String> {
     return Ok(remote_tasks)
 }
 
-// TODO add command to specify server url from the UI
+// set the server url from the GUI
 #[tauri::command]
-async fn update_server_url(serverUrl: &str) -> Result<String,String> {
-    println!("HELLLO");
-    return Ok(serverUrl.to_string())
+async fn update_server_url(state: tauri::State<'_,AppState>, server_url: &str) -> Result<String,String> {
+    println!("setting sync server url to {}", server_url);
+    let mut server_address = state.server_address.lock().unwrap();
+    *server_address = server_url.to_string();
+
+    return Ok(server_address.to_string())
 }
+
+
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
     let app = tauri::Builder
         ::default()
+        .manage(AppState::default())
         .invoke_handler(
-            tauri::generate_handler![get_all_tasks, update_task_from_ui, trigger_manual_sync, update_server_url]
+            tauri::generate_handler![
+                get_all_tasks, 
+                update_task_from_ui, 
+                trigger_manual_sync, 
+                update_server_url
+            ]
         )
         .build(tauri::generate_context!())
-        .expect("Fehler beim Starten von Tauri");
+        .expect("Error initializing tauri");
 
     let app_handle = app.handle().clone();
 
@@ -175,7 +204,10 @@ async fn main() -> Result<(), Box<dyn Error>> {
         loop {
             tokio::time::sleep(Duration::from_secs(5)).await;
 
-            if let Ok(response) = client.get(SERVER_URL).send().await {
+            let state = app_handle.state::<AppState>();
+            let server_address = state.server_address.lock().unwrap().clone();
+
+            if let Ok(response) = client.get(format!("http://{}/api/tasks", server_address)).send().await {
                 if let Ok(remote_tasks) = response.json::<Vec<KanbanTask>>().await {
                     for task in &remote_tasks {
                         let _ = save_task_to_local_disk(task);

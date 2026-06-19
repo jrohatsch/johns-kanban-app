@@ -19,7 +19,7 @@
     };
 
     // Server URL
-    let serverUrl = 'localhost:8080'
+    let server_url = 'localhost:8080'
 
     onMount(async () => {
         // 1. Kaltstart: Bereits existierende lokale Tasks von Festplatte laden
@@ -106,7 +106,7 @@
     async function manuallySync() {
         isSyncing = true;
         try {
-            await invoke('update_server_url', { serverUrl });
+            await invoke('update_server_url', { serverUrl: server_url });
             const freshTasks: any[] = await invoke('trigger_manual_sync');
             distributeTasks(freshTasks);
         } catch (e) {
@@ -169,7 +169,7 @@
         </div>
         <div class="sync-panel">
             <p>Sync Server URL</p>
-            <textarea bind:value={serverUrl} placeholder="192.168.178.139:8080"></textarea>
+            <textarea bind:value={server_url} placeholder="192.168.178.139:8080"></textarea>
             <button class="btn-sync" disabled={isSyncing} on:click={manuallySync}>
                 {isSyncing ? 'Syncing...' : 'Sync now'}
             </button>
