@@ -17,15 +17,15 @@ enum TaskStatus {
 #[derive(Serialize, Deserialize, Debug, Clone)]
 struct KanbanTask {
     id: String,
-    title: String,
-    status: TaskStatus,
+    frontmatter: TaskFrontmatter,
     markdown_content: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 struct TaskFrontmatter {
     title: String,
     status: TaskStatus,
+    tags: Vec<String>,
 }
 
 
@@ -56,16 +56,19 @@ fn save_task_to_local_disk(task: &KanbanTask) -> Result<(), std::io::Error> {
     }
     
     // Serialize status as string
-    let status_str = match task.status {
+    let status_str = match task.frontmatter.status {
         TaskStatus::ToDo => "ToDo",
         TaskStatus::InProgress => "InProgress",
         TaskStatus::Done => "Done",
     };
+
+    let tags_str = task.frontmatter.tags.join(", ");
     
     let file_content = format!(
-        "---\ntitle: {}\nstatus: {}\n---\n\n{}",
-        task.title,
+        "---\ntitle: {}\nstatus: {}\ntags: [{}]\n---\n\n{}",
+        task.frontmatter.title,
         status_str,
+        tags_str,
         task.markdown_content
     );
     let file_path = tasks_dir.join(format!("{}.md", task.id));
@@ -102,8 +105,7 @@ fn get_all_tasks() -> Result<Vec<KanbanTask>, String> {
                                     println!("Task loaded: {} (Status: {:?})", frontmatter.title, frontmatter.status);
                                     tasks.push(KanbanTask {
                                         id,
-                                        title: frontmatter.title,
-                                        status: frontmatter.status,
+                                        frontmatter: frontmatter,
                                         markdown_content: parsed.content.to_string(),
                                     });
                                 }
@@ -123,9 +125,9 @@ fn get_all_tasks() -> Result<Vec<KanbanTask>, String> {
 
 #[tauri::command]
 async fn update_task_from_ui(state: tauri::State<'_,AppState>, task: KanbanTask) -> Result<(), String> {
-    println!("UI updated task: {}", task.title);
+    println!("UI updated task: {}", task.frontmatter.title);
     println!("   ID: {}", task.id);
-    println!("   Status: {:?}", task.status);
+    println!("   Status: {:?}", task.frontmatter.status);
     println!("   Content: {}", task.markdown_content);
 
     save_task_to_local_disk(&task).map_err(|e| {

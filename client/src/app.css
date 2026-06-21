@@ -416,3 +416,50 @@ button:hover {
   cursor: pointer;
   font-weight: bold;
 }
+
+/* Card inner layout adjustments */
+.card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: #2d2d2d;
+  border: 1px solid #3c3c3c;
+  border-radius: 6px;
+  padding: 12px;
+  cursor: pointer;
+  color: #fff;
+  font: inherit;
+  transition: transform 0.1s ease, background-color 0.1s ease;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  background-color: #333333;
+}
+
+.card h4 {
+  margin: 0 0 8px 0;
+  font-size: 1rem;
+}
+
+/* Row wrapper for the tags */
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  /* Ensures long tag sets wrap gracefully to the next line */
+  gap: 6px;
+  /* Uniform spacing between badges */
+  margin-top: 4px;
+}
+
+/* Individual tag formatting */
+.tag-badge {
+  background-color: #007acc;
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+  /* Prevents an individual tag text from breaking across lines */
+}
