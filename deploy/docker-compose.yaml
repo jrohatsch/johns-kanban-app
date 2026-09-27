@@ -1,0 +1,19 @@
+
+version: "3"
+
+services:
+  database:
+    image: "postgres:latest"
+    ports:
+      - 5432:5432
+
+    environment:
+      POSTGRES_USER: username # The PostgreSQL user (useful to connect to the database)
+      POSTGRES_PASSWORD: password # The PostgreSQL password (useful to connect to the database)
+      POSTGRES_DB: default_database # The PostgreSQL default database (automatically created at first launch)
+    volumes:
+      # For Postgres 18+ the image stores versioned data directories under
+      # /var/lib/postgresql/<major>/..., so mount the parent directory to allow
+      # the image to create the proper subdirectory (and to support pg_upgrade).
+      - ./db-data/:/var/lib/postgresql
+    restart: unless-stopped

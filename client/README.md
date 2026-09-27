@@ -1,38 +1,60 @@
-# SvelteKit
+# IronMD client
 
-```
+This is a SvelteKit web application that communicates with a Spring Boot REST API.
 
-## Developing
+## Development
 
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+Install dependencies:
 
 ```sh
-npm run dev
+npm install
+```
 
-# or start the server and open the app in a new browser tab
+Run the app locally:
+
+```sh
 npm run dev -- --open
 ```
 
-## Building
+Set the API URL in a local environment file:
 
-To create a production version of your app:
+```sh
+cp .env.example .env
+```
+
+Example `.env` file:
+
+```env
+VITE_API_BASE_URL=http://localhost:8080/api
+```
+
+## Production build
 
 ```sh
 npm run build
+npm run preview
 ```
 
-# tauri + SvelteKit
+## API contract
 
-## Developing
+The frontend expects a REST API with endpoints similar to:
 
-```sh
-cargo tauri dev
-```
+- `GET /api/tasks`
+- `POST /api/tasks`
+- `PUT /api/tasks/:id`
+- `DELETE /api/tasks/:id`
 
-## Building whole app
+The task payload should include:
 
-```sh
-npm run build
-cargo tauri build
+```json
+{
+  "id": "task-123",
+  "frontmatter": {
+    "title": "Example task",
+    "status": "ToDo",
+    "tags": ["New"]
+  },
+  "markdown_content": "# Example\n\nTask body"
+}
 ```
 

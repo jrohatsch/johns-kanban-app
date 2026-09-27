@@ -1,65 +1,36 @@
 <script lang="ts">
     import { onMount } from "svelte";
-    import { invoke } from "@tauri-apps/api/core";
-    import { listen } from "@tauri-apps/api/event";
     import { dndzone } from "svelte-dnd-action";
     import { marked } from "marked";
     import TurndownService from "turndown";
+    import { DEFAULT_API_BASE_URL, getTasks, createTask, updateTask, type BoardTask } from "$lib/api";
     import "../app.css";
 
     let isSyncing = false;
     let newTaskTitle = "";
     let newTaskContent = "";
-    let selectedTask: any = null;
+    let selectedTask: BoardTask | null = null;
     let editorHtmlContent = "";
 
     const turndownService = new TurndownService();
+    const apiBaseUrl = DEFAULT_API_BASE_URL;
 
     let columns = {
-        ToDo: { id: "ToDo", name: "To Do", items: [] },
-        InProgress: { id: "InProgress", name: "In Progress", items: [] },
-        Done: { id: "Done", name: "Done", items: [] },
+        ToDo: { id: "ToDo", name: "To Do", items: [] as BoardTask[] },
+        InProgress: { id: "InProgress", name: "In Progress", items: [] as BoardTask[] },
+        Done: { id: "Done", name: "Done", items: [] as BoardTask[] },
     };
 
-    let serverUrl = "localhost:8080";
-    let localOnly = true;
-
-    $: if (typeof window !== "undefined") {
-        window.localStorage.setItem("ironmd-local-only", String(localOnly));
-    }
+    let serverUrl = apiBaseUrl;
+    let localOnly = false;
 
     onMount(async () => {
-        const savedLocalOnly = window.localStorage.getItem("ironmd-local-only");
-        if (savedLocalOnly !== null) {
-            localOnly = savedLocalOnly === "true";
-        }
-
-        await loadLocalTasks();
-        const unlisten = await listen("git-tasks-refresh", (event) => {
-            const allTasks: any = event.payload;
-            distributeTasks(allTasks);
-
-            if (selectedTask) {
-                const updated = allTasks.find((t) => t.id === selectedTask.id);
-                if (
-                    updated &&
-                    updated.markdown_content !== selectedTask.markdown_content
-                ) {
-                    selectedTask.markdown_content = updated.markdown_content;
-                    editorHtmlContent = marked.parse(updated.markdown_content);
-                }
-            }
-        });
-        return () => {
-            unlisten();
-        };
+        await loadTasks();
     });
 
-    async function openEditor(item: any) {
+    async function openEditor(item: BoardTask) {
         selectedTask = { ...item };
-        editorHtmlContent = await marked.parse(
-            selectedTask.markdown_content || "",
-        );
+        editorHtmlContent = marked.parse(selectedTask.markdown_content || "") as string;
     }
 
     async function saveTaskEdits() {
@@ -68,54 +39,61 @@
             selectedTask.markdown_content =
                 turndownService.turndown(editorHtmlContent);
 
-            await invoke("update_task_from_ui", { task: selectedTask });
-
-            applyTaskUpdateToUI(selectedTask);
+            const saved = await updateTask(serverUrl, selectedTask);
+            applyTaskUpdateToUI(saved);
             selectedTask = null;
         } catch (e) {
             console.error("Error saving edits:", e);
         }
     }
 
-    async function loadLocalTasks() {
+    async function loadTasks() {
         try {
-            const tasks: any[] = await invoke("get_all_tasks");
+            const tasks = await getTasks(serverUrl);
             distributeTasks(tasks);
         } catch (e) {
-            console.error(e);
+            console.error("Error loading tasks:", e);
         }
     }
 
-    function distributeTasks(taskList: any[]) {
+    function distributeTasks(taskList: BoardTask[]) {
         columns.ToDo.items = [];
         columns.InProgress.items = [];
         columns.Done.items = [];
-        taskList.forEach((t) => {
-            let normalizedStatus =
-                typeof t.frontmatter.status === "object"
-                    ? Object.keys(t.frontmatter.status)[0]
-                    : t.frontmatter.status;
+
+        taskList.forEach((task) => {
+            const normalizedStatus =
+                typeof task.frontmatter.status === "object"
+                    ? Object.keys(task.frontmatter.status)[0]
+                    : task.frontmatter.status;
+
             if (columns[normalizedStatus]) {
-                t.frontmatter.status = normalizedStatus;
-                columns[normalizedStatus].items.push(t);
+                task.frontmatter.status = normalizedStatus;
+                columns[normalizedStatus].items.push(task);
             }
         });
-        columns = columns;
+
+        columns = { ...columns };
     }
 
-    function applyTaskUpdateToUI(task: any) {
+    function applyTaskUpdateToUI(task: BoardTask) {
         Object.keys(columns).forEach((key) => {
             columns[key].items = columns[key].items.filter(
                 (item) => item.id !== task.id,
             );
         });
-        columns[task.frontmatter.status].items.push(task);
-        columns = columns;
+
+        const status = task.frontmatter.status;
+        if (columns[status]) {
+            columns[status].items.push(task);
+        }
+        columns = { ...columns };
     }
 
-    async function createTask() {
+    async function createTaskEntry() {
         if (!newTaskTitle.trim()) return;
-        const task = {
+
+        const task: BoardTask = {
             id: `task-${Date.now()}`,
             frontmatter: {
                 title: newTaskTitle,
@@ -124,22 +102,21 @@
             },
             markdown_content: newTaskContent,
         };
+
         try {
-            applyTaskUpdateToUI(task);
-            await invoke("update_task_from_ui", { task });
+            const created = await createTask(serverUrl, task);
+            applyTaskUpdateToUI(created);
             newTaskTitle = "";
             newTaskContent = "";
         } catch (e) {
-            console.error(e);
+            console.error("Error creating task:", e);
         }
     }
 
     async function manuallySync() {
         isSyncing = true;
         try {
-            await invoke("update_server_url", { serverUrl: serverUrl });
-            const freshTasks: any[] = await invoke("trigger_manual_sync");
-            distributeTasks(freshTasks);
+            await loadTasks();
         } catch (e) {
             console.error(e);
         } finally {
@@ -153,7 +130,7 @@
 
     async function handleDndFinalize(columnId: string, e: CustomEvent) {
         columns[columnId].items = e.detail.items;
-        columns = columns;
+        columns = { ...columns };
 
         const triggeredId = e.detail.info.id;
         const task = columns[columnId].items.find(
@@ -163,12 +140,9 @@
         if (task && task.frontmatter.status !== columnId) {
             task.frontmatter.status = columnId;
             try {
-                await invoke("update_task_from_ui", { task });
+                await updateTask(serverUrl, task);
             } catch (err) {
-                console.error(
-                    "Error updating task status via invocation:",
-                    err,
-                );
+                console.error("Error updating task status:", err);
             }
         }
     }
@@ -196,19 +170,17 @@
             >
                 {localOnly ? "Local Only" : "Sync Mode"}
             </button>
-            {#if !localOnly}
-                <input
-                    bind:value={serverUrl}
-                    placeholder="192.168.178.139:8080"
-                />
-                <button
-                    class="btn-sync"
-                    disabled={isSyncing}
-                    on:click={manuallySync}
-                >
-                    {isSyncing ? "Syncing..." : "Sync now"}
-                </button>
-            {/if}
+            <input
+                bind:value={serverUrl}
+                placeholder="http://localhost:8080/api"
+            />
+            <button
+                class="btn-sync"
+                disabled={isSyncing}
+                on:click={manuallySync}
+            >
+                {isSyncing ? "Syncing..." : "Sync now"}
+            </button>
         </div>
     </header>
 
@@ -221,7 +193,7 @@
                 bind:value={newTaskTitle}
                 placeholder="Title..."
             />
-            <button class="btn-create" on:click={createTask}>Add Task</button>
+            <button class="btn-create" on:click={createTaskEntry}>Add Task</button>
         </div>
     </section>
 
