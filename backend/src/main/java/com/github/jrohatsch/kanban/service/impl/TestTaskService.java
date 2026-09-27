@@ -1,6 +1,8 @@
 package com.github.jrohatsch.kanban.service.impl;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -49,6 +51,15 @@ public class TestTaskService implements TaskService {
     public Task deleteTaskById(String id) {
         // TODO Auto-generated method stub
         throw new UnsupportedOperationException("Unimplemented method 'deleteTaskById'");
+    }
+
+    @Override
+    public List<Task> getTasks() {
+        List<Task> output = new ArrayList<>();
+        for (int i=0;i<20;++i) {
+            output.add(getTaskById("testTask%d".formatted(i)));
+        }
+        return output;
     }
 
     
