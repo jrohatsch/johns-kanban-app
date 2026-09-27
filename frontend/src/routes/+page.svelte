@@ -5,6 +5,7 @@
     import TurndownService from "turndown";
     import {
         DEFAULT_API_BASE_URL,
+        createTask,
         getTasks,
         normalizeStatus,
         type Task,
@@ -49,6 +50,21 @@
         selectedTask.status = normalizeStatus(selectedTask.status);
         applyTaskUpdateToUI(selectedTask);
         selectedTask = null;
+    }
+
+    async function createNewTask() {
+        const taskToCreate = {
+            tags: ["New"],
+            status: "Backlog",
+            content: "# New task\n\nAdd details here.",
+        };
+
+        try {
+            const created = await createTask(serverUrl, taskToCreate);
+            applyTaskUpdateToUI(created);
+        } catch (error) {
+            console.error("Error creating task:", error);
+        }
     }
 
     async function loadTasks() {
@@ -131,6 +147,9 @@
         <div class="title-zone">
             <h1>Kanban Board</h1>
         </div>
+        <button class="btn-create" type="button" on:click={createNewTask}>
+            Create task
+        </button>
     </header>
 
     <div class="board">

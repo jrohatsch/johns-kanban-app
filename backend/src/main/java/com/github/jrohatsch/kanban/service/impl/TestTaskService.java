@@ -3,6 +3,7 @@ package com.github.jrohatsch.kanban.service.impl;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -12,7 +13,7 @@ import com.github.jrohatsch.kanban.dto.Task;
 import com.github.jrohatsch.kanban.dto.TaskWithoutId;
 import com.github.jrohatsch.kanban.service.TaskService;
 
-@Component 
+
 public class TestTaskService implements TaskService {
 
     @Override
@@ -21,7 +22,7 @@ public class TestTaskService implements TaskService {
     }
 
     @Override
-    public Task getTaskById(String id) {
+    public Optional<Task> getTaskById(String id) {
         Set<String> tags = new HashSet<>();
 
         tags.add("tagA");
@@ -38,7 +39,7 @@ public class TestTaskService implements TaskService {
 
         String status = "Backlog";
         
-        return new Task(id, tags,status, content);
+        return Optional.of(new Task(id, tags,status, content));
     }
 
     @Override
@@ -48,7 +49,7 @@ public class TestTaskService implements TaskService {
     }
 
     @Override
-    public Task deleteTaskById(String id) {
+    public void deleteTaskById(String id) {
         // TODO Auto-generated method stub
         throw new UnsupportedOperationException("Unimplemented method 'deleteTaskById'");
     }
@@ -57,7 +58,7 @@ public class TestTaskService implements TaskService {
     public List<Task> getTasks() {
         List<Task> output = new ArrayList<>();
         for (int i=0;i<20;++i) {
-            output.add(getTaskById("testTask%d".formatted(i)));
+            output.add(getTaskById("testTask%d".formatted(i)).get());
         }
         return output;
     }

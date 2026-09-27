@@ -54,7 +54,23 @@ export function normalizeStatus(status?: string): TaskStatus {
 	return "Backlog";
 }
 
+export type TaskInput = {
+	tags?: string[];
+	status?: string;
+	content?: string;
+};
+
 export async function getTasks(baseUrl: string = DEFAULT_API_BASE_URL): Promise<Task[]> {
 	const tasks = await requestJson<Task[]>(baseUrl, "/tasks");
 	return Array.isArray(tasks) ? tasks : [];
+}
+
+export async function createTask(
+	baseUrl: string = DEFAULT_API_BASE_URL,
+	task: TaskInput,
+): Promise<Task> {
+	return requestJson<Task>(baseUrl, "/tasks/create", {
+		method: "POST",
+		body: JSON.stringify(task),
+	});
 }
