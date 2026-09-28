@@ -26,7 +26,7 @@ public class JpaTaskService implements TaskService {
             newID = UUID.randomUUID().toString();
         }
 
-        return taskRepository.save(new Task(newID, task.tags(), task.status(), task.content()));
+        return taskRepository.save(new Task(newID, task.title(), task.tags(), task.status(), task.content()));
     }
 
     @Override

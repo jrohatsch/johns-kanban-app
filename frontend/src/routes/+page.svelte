@@ -33,9 +33,13 @@
     });
 
     function inferTitle(task: Task): string {
+        if (task.title && task.title.trim()) {
+            return task.title.trim();
+        }
+
         const html = task.content ?? "";
         const heading = html.match(/^#{1,6}\s+(.+)$/m);
-        return heading ? heading[1].trim() : task.id;
+        return heading ? heading[1].trim() : "Untitled task";
     }
 
     function openEditor(task: Task) {
@@ -47,6 +51,7 @@
         if (!selectedTask) return;
 
         selectedTask.content = turndownService.turndown(editorHtmlContent);
+        selectedTask.title = (selectedTask.title ?? "").trim() || inferTitle(selectedTask);
         selectedTask.status = normalizeStatus(selectedTask.status);
         applyTaskUpdateToUI(selectedTask);
         selectedTask = null;
@@ -54,6 +59,7 @@
 
     async function createNewTask() {
         const taskToCreate = {
+            title: "",
             tags: ["New"],
             status: "Backlog",
             content: "# New task\n\nAdd details here.",
@@ -62,6 +68,7 @@
         try {
             const created = await createTask(serverUrl, taskToCreate);
             applyTaskUpdateToUI(created);
+            openEditor(created);
         } catch (error) {
             console.error("Error creating task:", error);
         }
@@ -203,7 +210,12 @@
         >
             <div class="modal-content" on:click|stopPropagation role="dialog" aria-modal="true">
                 <header class="modal-header">
-                    <input type="text" class="edit-title" value={inferTitle(selectedTask)} readonly />
+                    <input
+                        type="text"
+                        class="edit-title"
+                        bind:value={selectedTask.title}
+                        placeholder="Task title"
+                    />
                     <span class="task-id-badge">{selectedTask.id}</span>
                 </header>
 

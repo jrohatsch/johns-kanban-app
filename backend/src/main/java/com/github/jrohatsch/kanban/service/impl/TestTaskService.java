@@ -7,7 +7,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-import org.springframework.stereotype.Component;
 
 import com.github.jrohatsch.kanban.dto.Task;
 import com.github.jrohatsch.kanban.dto.TaskWithoutId;
@@ -18,7 +17,7 @@ public class TestTaskService implements TaskService {
 
     @Override
     public Task createTask(TaskWithoutId task) {
-        return new Task(UUID.randomUUID().toString(), task.tags(), task.status(), task.content());
+        return new Task(UUID.randomUUID().toString(), task.title(), task.tags(), task.status(), task.content());
     }
 
     @Override
@@ -38,8 +37,9 @@ public class TestTaskService implements TaskService {
                 """;
 
         String status = "Backlog";
+        String title = "Best Title";
         
-        return Optional.of(new Task(id, tags,status, content));
+        return Optional.of(new Task(id, title, tags,status, content));
     }
 
     @Override

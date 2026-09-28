@@ -21,14 +21,17 @@ public class Task {
 
     private String status;
 
+    private String title;
+
     @Column(columnDefinition = "TEXT")
     private String content;
 
     protected Task() {
     }
 
-    public Task(String id, Set<String> tags, String status, String content) {
+    public Task(String id, String title, Set<String> tags, String status, String content) {
         this.id = id;
+        this.title = title;
         this.tags = tags;
         this.status = status;
         this.content = content;
@@ -48,6 +51,14 @@ public class Task {
 
     public void setTags(Set<String> tags) {
         this.tags = tags;
+    }
+
+    public String getTitle() {
+        return this.title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
     }
 
     public String getStatus() {

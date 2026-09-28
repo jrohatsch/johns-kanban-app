@@ -2,6 +2,7 @@ export type TaskStatus = "Backlog" | "InProgress" | "Done";
 
 export type Task = {
 	id: string;
+	title?: string;
 	tags?: string[];
 	status?: string;
 	content?: string;
@@ -55,6 +56,7 @@ export function normalizeStatus(status?: string): TaskStatus {
 }
 
 export type TaskInput = {
+	title?: string;
 	tags?: string[];
 	status?: string;
 	content?: string;
