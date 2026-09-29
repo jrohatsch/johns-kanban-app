@@ -8,6 +8,14 @@ export type Task = {
 	content?: string;
 };
 
+export type TaskPage = {
+	content: Task[];
+	totalElements: number;
+	totalPages: number;
+	number: number;
+	size: number;
+};
+
 export const DEFAULT_API_BASE_URL =
 	import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
 
@@ -62,9 +70,34 @@ export type TaskInput = {
 	content?: string;
 };
 
-export async function getTasks(baseUrl: string = DEFAULT_API_BASE_URL): Promise<Task[]> {
-	const tasks = await requestJson<Task[]>(baseUrl, "/tasks");
-	return Array.isArray(tasks) ? tasks : [];
+export async function getTasks(
+	baseUrl: string = DEFAULT_API_BASE_URL,
+	filters: {
+		title?: string;
+		content?: string;
+		status?: string;
+		tags?: string[];
+		page?: number;
+		size?: number;
+	} = {},
+): Promise<Task[]> {
+	const params = new URLSearchParams();
+	const pageNumber = filters.page ?? 0;
+	const pageSize = filters.size ?? 20;
+
+	if (filters.title) params.set("title", filters.title);
+	if (filters.content) params.set("content", filters.content);
+	if (filters.status) params.set("status", filters.status);
+	if (filters.tags && filters.tags.length > 0) {
+		for (const tag of filters.tags) {
+			if (tag.trim()) params.append("tags", tag.trim());
+		}
+	}
+	params.set("page", String(pageNumber));
+	params.set("size", String(pageSize));
+
+	const page = await requestJson<TaskPage>(baseUrl, `/tasks?${params.toString()}`);
+	return Array.isArray(page?.content) ? page.content : [];
 }
 
 export async function createTask(
@@ -73,6 +106,17 @@ export async function createTask(
 ): Promise<Task> {
 	return requestJson<Task>(baseUrl, "/tasks/create", {
 		method: "POST",
+		body: JSON.stringify(task),
+	});
+}
+
+export async function updateTask(
+	baseUrl: string = DEFAULT_API_BASE_URL,
+	id: string,
+	task: TaskInput,
+): Promise<Task> {
+	return requestJson<Task>(baseUrl, `/tasks/${encodeURIComponent(id)}`, {
+		method: "PATCH",
 		body: JSON.stringify(task),
 	});
 }

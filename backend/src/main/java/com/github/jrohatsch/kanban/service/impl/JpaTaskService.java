@@ -1,27 +1,32 @@
 package com.github.jrohatsch.kanban.service.impl;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Component;
 
-import com.github.jrohatsch.kanban.dto.Task;
 import com.github.jrohatsch.kanban.dto.TaskWithoutId;
+import com.github.jrohatsch.kanban.entity.Task;
 import com.github.jrohatsch.kanban.repository.TaskRepository;
 import com.github.jrohatsch.kanban.service.TaskService;
 
-@Component 
+import jakarta.persistence.criteria.Predicate;
+
+@Component
 public class JpaTaskService implements TaskService {
-    @Autowired 
+    @Autowired
     TaskRepository taskRepository;
 
     @Override
     public Task createTask(TaskWithoutId task) {
         String newID = UUID.randomUUID().toString();
 
-        // check if ID is not already taken
         while (taskRepository.findById(newID).isPresent()) {
             newID = UUID.randomUUID().toString();
         }
@@ -45,8 +50,43 @@ public class JpaTaskService implements TaskService {
     }
 
     @Override
-    public List<Task> getTasks() {
-        return taskRepository.findAll();
+    public Page<Task> getTasks(String title, String content, String status, List<String> tags, int page, int size) {
+        // initialize specification to match all tasks
+        Specification<Task> specification = (root, query, cb) -> cb.conjunction();
+
+        if (title != null && !title.isBlank()) {
+            specification = specification.and((root, query, cb) ->
+                cb.like(cb.lower(root.get("title")), "%" + title.toLowerCase() + "%"));
+        }
+
+        if (content != null && !content.isBlank()) {
+            specification = specification.and((root, query, cb) ->
+                cb.like(cb.lower(root.get("content")), "%" + content.toLowerCase() + "%"));
+        }
+
+        if (status != null && !status.isBlank()) {
+            specification = specification.and((root, query, cb) ->
+                cb.equal(cb.lower(root.get("status")), status.toLowerCase()));
+        }
+
+        if (tags != null && !tags.isEmpty()) {
+            specification = specification.and((root, query, cb) -> {
+                List<Predicate> tagPredicates = new ArrayList<>();
+                for (String tag : tags) {
+                    if (tag != null && !tag.isBlank()) {
+                        tagPredicates.add(cb.isMember(tag.trim(), root.get("tags")));
+                    }
+                }
+                if (tagPredicates.isEmpty()) {
+                    return cb.conjunction();
+                }
+                return cb.and(tagPredicates.toArray(new Predicate[0]));
+            });
+        }
+
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.max(size, 1);
+        return taskRepository.findAll(specification, PageRequest.of(safePage, safeSize));
     }
-    
+
 }

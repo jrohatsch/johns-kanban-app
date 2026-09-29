@@ -1,4 +1,4 @@
-package com.github.jrohatsch.kanban.dto;
+package com.github.jrohatsch.kanban.entity;
 
 import java.util.Set;
 

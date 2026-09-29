@@ -8,6 +8,7 @@
         createTask,
         getTasks,
         normalizeStatus,
+        updateTask,
         type Task,
     } from "$lib/api";
     import "../app.css";
@@ -47,14 +48,33 @@
         editorHtmlContent = marked.parse(task.content || "") as string;
     }
 
-    function saveTaskEdits() {
+    function buildTaskPayload(task: Task) {
+        return {
+            title: task.title ?? "",
+            tags: task.tags ?? [],
+            status: normalizeStatus(task.status),
+            content: task.content ?? "",
+        };
+    }
+
+    async function saveTaskEdits() {
         if (!selectedTask) return;
 
-        selectedTask.content = turndownService.turndown(editorHtmlContent);
-        selectedTask.title = (selectedTask.title ?? "").trim() || inferTitle(selectedTask);
-        selectedTask.status = normalizeStatus(selectedTask.status);
-        applyTaskUpdateToUI(selectedTask);
-        selectedTask = null;
+        const updatedTask: Task = {
+            ...selectedTask,
+            content: turndownService.turndown(editorHtmlContent),
+            title: (selectedTask.title ?? "").trim() || inferTitle(selectedTask),
+            status: normalizeStatus(selectedTask.status),
+        };
+
+        try {
+            const savedTask = await updateTask(serverUrl, updatedTask.id, buildTaskPayload(updatedTask));
+            applyTaskUpdateToUI(savedTask);
+            selectedTask = null;
+        } catch (error) {
+            console.error("Error updating task:", error);
+            await loadTasks();
+        }
     }
 
     async function createNewTask() {
@@ -125,7 +145,7 @@
         columns[columnId].items = event.detail.items;
     }
 
-    function handleDndFinalize(columnId: ColumnKey, event: CustomEvent) {
+    async function handleDndFinalize(columnId: ColumnKey, event: CustomEvent) {
         columns[columnId].items = event.detail.items;
         columns = { ...columns };
 
@@ -133,9 +153,18 @@
             (item) => item.id === event.detail.info.id,
         );
 
-        if (task) {
-            task.status = columnId;
-            applyTaskUpdateToUI(task);
+        if (!task) return;
+
+        const updatedTask: Task = {
+            ...task,
+            status: normalizeStatus(columnId),
+        };
+
+        try {
+            await updateTask(serverUrl, updatedTask.id, buildTaskPayload(updatedTask));
+        } catch (error) {
+            console.error("Error updating task status:", error);
+            await loadTasks();
         }
     }
 

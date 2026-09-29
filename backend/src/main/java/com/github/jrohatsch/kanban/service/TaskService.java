@@ -3,7 +3,9 @@ package com.github.jrohatsch.kanban.service;
 import java.util.List;
 import java.util.Optional;
 
-import com.github.jrohatsch.kanban.dto.Task;
+import org.springframework.data.domain.Page;
+
+import com.github.jrohatsch.kanban.entity.Task;
 import com.github.jrohatsch.kanban.dto.TaskWithoutId;
 
 public interface TaskService {
@@ -16,6 +18,6 @@ public interface TaskService {
 
     public void deleteTaskById(String id);
 
-	public List<Task> getTasks();
-    
+    public Page<Task> getTasks(String title, String content, String status, List<String> tags, int page, int size);
+        
 } 

@@ -7,8 +7,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 
-import com.github.jrohatsch.kanban.dto.Task;
+import com.github.jrohatsch.kanban.entity.Task;
 import com.github.jrohatsch.kanban.dto.TaskWithoutId;
 import com.github.jrohatsch.kanban.service.TaskService;
 
@@ -44,23 +46,26 @@ public class TestTaskService implements TaskService {
 
     @Override
     public Task updateTask(Task task) {
-        // TODO Auto-generated method stub
         throw new UnsupportedOperationException("Unimplemented method 'updateTask'");
     }
 
     @Override
     public void deleteTaskById(String id) {
-        // TODO Auto-generated method stub
         throw new UnsupportedOperationException("Unimplemented method 'deleteTaskById'");
     }
 
-    @Override
-    public List<Task> getTasks() {
+    public Page<Task> getTasks() {
         List<Task> output = new ArrayList<>();
         for (int i=0;i<20;++i) {
             output.add(getTaskById("testTask%d".formatted(i)).get());
         }
-        return output;
+
+        return new PageImpl<>(output); 
+    }
+
+    @Override
+    public Page<Task> getTasks(String title, String content, String status, List<String> tags, int page, int size) {
+        return getTasks();
     }
 
     
