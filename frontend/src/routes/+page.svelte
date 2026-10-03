@@ -1,27 +1,33 @@
 <script lang="ts">
     import { onMount } from "svelte";
     import { dndzone } from "svelte-dnd-action";
-    import { marked } from "marked";
-    import TurndownService from "turndown";
     import {
         DEFAULT_API_BASE_URL,
         createTask,
+        getAvailableTags,
         getTasks,
         normalizeStatus,
         updateTask,
         type Task,
     } from "$lib/api";
     import "../app.css";
+    import TagFilter from "../components/TagFilter.svelte";
+    import TaskSearch from "../components/TaskSearch.svelte";
 
     type ColumnKey = "Backlog" | "InProgress" | "Done";
-    type ColumnMap = Record<ColumnKey, { id: ColumnKey; name: string; items: Task[] }>;
+    type ColumnMap = Record<
+        ColumnKey,
+        { id: ColumnKey; name: string; items: Task[] }
+    >;
 
-    let isSyncing = false;
-    let selectedTask: Task | null = null;
-    let editorHtmlContent = "";
-
-    const turndownService = new TurndownService();
+    let searchQuery = "";
+    let selectedTags: string[] = [];
+    let availableTags: string[] = [];
     let serverUrl = DEFAULT_API_BASE_URL;
+
+    $: if (selectedTags !== undefined) {
+        void loadTasks();
+    }
 
     let columns: ColumnMap = {
         Backlog: { id: "Backlog", name: "Backlog", items: [] },
@@ -30,6 +36,7 @@
     };
 
     onMount(async () => {
+        await loadAvailableTags();
         await loadTasks();
     });
 
@@ -43,9 +50,9 @@
         return heading ? heading[1].trim() : "Untitled task";
     }
 
-    function openEditor(task: Task) {
-        selectedTask = { ...task };
-        editorHtmlContent = marked.parse(task.content || "") as string;
+    function openTaskInSeparateTab(task: Task) {
+        const url = `/task/${encodeURIComponent(task.id)}`;
+        window.open(url, "_blank", "noopener,noreferrer");
     }
 
     function buildTaskPayload(task: Task) {
@@ -57,55 +64,84 @@
         };
     }
 
-    async function saveTaskEdits() {
-        if (!selectedTask) return;
-
-        const updatedTask: Task = {
-            ...selectedTask,
-            content: turndownService.turndown(editorHtmlContent),
-            title: (selectedTask.title ?? "").trim() || inferTitle(selectedTask),
-            status: normalizeStatus(selectedTask.status),
-        };
-
-        try {
-            const savedTask = await updateTask(serverUrl, updatedTask.id, buildTaskPayload(updatedTask));
-            applyTaskUpdateToUI(savedTask);
-            selectedTask = null;
-        } catch (error) {
-            console.error("Error updating task:", error);
-            await loadTasks();
-        }
-    }
-
-    async function createNewTask() {
+    async function createNewTask(columnName: string) {
         const taskToCreate = {
             title: "",
             tags: ["New"],
-            status: "Backlog",
+            status: columnName,
             content: "# New task\n\nAdd details here.",
         };
 
         try {
             const created = await createTask(serverUrl, taskToCreate);
             applyTaskUpdateToUI(created);
-            openEditor(created);
+            await loadAvailableTags();
         } catch (error) {
             console.error("Error creating task:", error);
         }
     }
 
-    async function loadTasks() {
-        isSyncing = true;
-
+    async function loadAvailableTags() {
         try {
-            const tasks = await getTasks(serverUrl);
-            console.log("TASKS");
-            console.log(tasks);
+            const tags = await getAvailableTags(serverUrl, 0, 1000);
+            availableTags = tags
+                .map((tag) => tag.trim())
+                .filter(Boolean)
+                .sort((left, right) => left.localeCompare(right));
+        } catch (error) {
+            console.error("Error loading tags:", error);
+            availableTags = [];
+        }
+    }
+
+    async function searchTasksByTerm(
+        term: string,
+        tags: string[],
+    ): Promise<Task[]> {
+        const trimmedTerm = term.trim();
+        const normalizedTags = tags.map((tag) => tag.trim()).filter(Boolean);
+
+        if (!trimmedTerm && normalizedTags.length === 0) {
+            return getTasks(serverUrl, { size: 1000 });
+        }
+
+        const tagFilter =
+            normalizedTags.length > 0 ? { tags: normalizedTags } : {};
+
+        if (!trimmedTerm) {
+            return getTasks(serverUrl, { size: 1000, ...tagFilter });
+        }
+
+        const [titleMatches, contentMatches] = await Promise.all([
+            getTasks(serverUrl, {
+                title: trimmedTerm,
+                size: 1000,
+                ...tagFilter,
+            }),
+            getTasks(serverUrl, {
+                content: trimmedTerm,
+                size: 1000,
+                ...tagFilter,
+            }),
+        ]);
+
+        const mergedTasks = new Map<string, Task>();
+
+        for (const task of [...titleMatches, ...contentMatches]) {
+            if (task.id) {
+                mergedTasks.set(task.id, task);
+            }
+        }
+
+        return Array.from(mergedTasks.values());
+    }
+
+    async function loadTasks() {
+        try {
+            const tasks = await searchTasksByTerm(searchQuery, selectedTags);
             distributeTasks(tasks);
         } catch (error) {
             console.error("Error loading tasks:", error);
-        } finally {
-            isSyncing = false;
         }
     }
 
@@ -128,7 +164,9 @@
 
     function applyTaskUpdateToUI(task: Task) {
         for (const key of Object.keys(columns) as ColumnKey[]) {
-            columns[key].items = columns[key].items.filter((item) => item.id !== task.id);
+            columns[key].items = columns[key].items.filter(
+                (item) => item.id !== task.id,
+            );
         }
 
         const status = normalizeStatus(task.status);
@@ -161,7 +199,11 @@
         };
 
         try {
-            await updateTask(serverUrl, updatedTask.id, buildTaskPayload(updatedTask));
+            await updateTask(
+                serverUrl,
+                updatedTask.id,
+                buildTaskPayload(updatedTask),
+            );
         } catch (error) {
             console.error("Error updating task status:", error);
             await loadTasks();
@@ -172,109 +214,73 @@
         handleDndConsider(columnId, event);
     const handleFinalize = (columnId: ColumnKey) => (event: CustomEvent) =>
         handleDndFinalize(columnId, event);
-
-    function execCmd(command: string, value: string = "") {
-        document.execCommand(command, false, value);
-    }
 </script>
 
 <main class="app">
     <header class="app-header">
-        <div class="title-zone">
-            <h1>Kanban Board</h1>
-        </div>
-        <button class="btn-create" type="button" on:click={createNewTask}>
-            Create task
-        </button>
+        <h1>John's Kanban Board</h1>
     </header>
 
-    <div class="board">
-        {#each Object.keys(columns) as colKey}
-            {@const column = columns[colKey as ColumnKey]}
-            <div class="column">
-                <h2>
-                    {column.name}
-                    <span class="counter">{column.items.length}</span>
-                </h2>
+    <div class="board-layout">
+        <TagFilter bind:serverUrl={serverUrl} bind:selectedTags={selectedTags} />
+     
+        
+        <div class="content-panel">
+            <TaskSearch
+                bind:value={searchQuery}
+                on:search={() => void loadTasks()}
+            />
 
-                <div
-                    class="dropzone"
-                    use:dndzone={{
-                        items: column.items,
-                        flipDurationMs: 200,
-                        type: "tasks",
-                    }}
-                    on:consider={handleConsider(colKey as ColumnKey)}
-                    on:finalize={handleFinalize(colKey as ColumnKey)}
-                >
-                    {#each column.items as item (item.id)}
-                        <button class="card" type="button" on:click={() => openEditor(item)}>
-                            <h4>{inferTitle(item)}</h4>
+            <div class="board">
+                {#each Object.keys(columns) as colKey}
+                    {@const column = columns[colKey as ColumnKey]}
+                    <div class="column">
+                        <h2>
+                            {column.name}
+                            <span class="counter">{column.items.length}</span>
+                            <button
+                                class="btn-create"
+                                type="button"
+                                on:click={() => createNewTask(column.name)}
+                            >
+                                +
+                            </button>
+                        </h2>
 
-                            {#if item.tags && item.tags.length > 0}
-                                <div class="card-tags">
-                                    {#each item.tags as tag}
-                                        <span class="tag-badge">{tag}</span>
-                                    {/each}
-                                </div>
-                            {/if}
-                        </button>
-                    {/each}
-                </div>
-            </div>
-        {/each}
-    </div>
-
-    {#if selectedTask}
-        <div
-            class="modal-backdrop"
-            on:click={() => (selectedTask = null)}
-            role="button"
-            tabindex="-1"
-            on:keydown={(event) => {
-                if (event.key === "Escape") {
-                    selectedTask = null;
-                }
-            }}
-        >
-            <div class="modal-content" on:click|stopPropagation role="dialog" aria-modal="true">
-                <header class="modal-header">
-                    <input
-                        type="text"
-                        class="edit-title"
-                        bind:value={selectedTask.title}
-                        placeholder="Task title"
-                    />
-                    <span class="task-id-badge">{selectedTask.id}</span>
-                </header>
-
-                <div class="toolbar">
-                    <button on:click={() => execCmd("bold")}><b>B</b></button>
-                    <button on:click={() => execCmd("italic")}><i>I</i></button>
-                    <button on:click={() => execCmd("formatBlock", "<h1>")}>H1</button>
-                    <button on:click={() => execCmd("formatBlock", "<h2>")}>H2</button>
-                    <button on:click={() => execCmd("formatBlock", "<h3>")}>H3</button>
-                    <button on:click={() => execCmd("insertUnorderedList")}>List</button>
-                    <button on:click={() => execCmd("insertOrderedList")}>1. List</button>
-                </div>
-
-                <div class="editor-workspace">
-                    <div class="editor-pane">
-                        <label for="rich-editor">Document Content</label>
                         <div
-                            id="rich-editor"
-                            class="wysiwyg-contenteditable"
-                            contenteditable="true"
-                            bind:innerHTML={editorHtmlContent}
-                        ></div>
-                    </div>
-                </div>
+                            class="dropzone"
+                            use:dndzone={{
+                                items: column.items,
+                                flipDurationMs: 200,
+                                type: "tasks",
+                            }}
+                            on:consider={handleConsider(colKey as ColumnKey)}
+                            on:finalize={handleFinalize(colKey as ColumnKey)}
+                        >
+                            {#each column.items as item (item.id)}
+                                <button
+                                    class="card"
+                                    type="button"
+                                    on:click={() => openTaskInSeparateTab(item)}
+                                >
+                                    <h4>{inferTitle(item)}</h4>
 
-                <footer class="modal-actions">
-                    <button class="btn-cancel" on:click={() => (selectedTask = null)}>Cancel</button>
-                    <button class="btn-save" on:click={saveTaskEdits}>Save Changes</button>
-                </footer>
+                                    {#if item.tags && item.tags.length > 0}
+                                        <div class="card-tags">
+                                            {#each item.tags as tag}
+                                                <span class="tag-badge"
+                                                    >{tag}</span
+                                                >
+                                            {/each}
+                                        </div>
+                                    {/if}
+                                </button>
+                            {/each}
+                        </div>
+                    </div>
+                {/each}
             </div>
         </div>
-    {/if}
+    </div>
+
 </main>

@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Component;
@@ -87,6 +88,11 @@ public class JpaTaskService implements TaskService {
         int safePage = Math.max(page, 0);
         int safeSize = Math.max(size, 1);
         return taskRepository.findAll(specification, PageRequest.of(safePage, safeSize));
+    }
+
+    @Override
+    public Page<String> getTags() {
+        return new PageImpl<String>(taskRepository.findAllDistinctTags());
     }
 
 }

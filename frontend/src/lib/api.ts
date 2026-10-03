@@ -16,11 +16,19 @@ export type TaskPage = {
 	size: number;
 };
 
+export type TagPage = {
+	content: string[];
+	totalElements: number;
+	totalPages: number;
+	number: number;
+	size: number;
+};
+
 export const DEFAULT_API_BASE_URL =
 	import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
 
 function normalizeBaseUrl(baseUrl: string): string {
-	return baseUrl.trim().replace(/\/$/, "");
+	return baseUrl.trim().replace(/\/$/, "").replace(/\/api$/, "");
 }
 
 async function requestJson<T>(
@@ -98,6 +106,19 @@ export async function getTasks(
 
 	const page = await requestJson<TaskPage>(baseUrl, `/tasks?${params.toString()}`);
 	return Array.isArray(page?.content) ? page.content : [];
+}
+
+export async function getAvailableTags(
+	baseUrl: string = DEFAULT_API_BASE_URL,
+	page: number = 0,
+	size: number = 1000,
+): Promise<string[]> {
+	const params = new URLSearchParams();
+	params.set("page", String(page));
+	params.set("size", String(size));
+
+	const response = await requestJson<TagPage>(baseUrl, `/tags?${params.toString()}`);
+	return Array.isArray(response?.content) ? response.content : [];
 }
 
 export async function createTask(

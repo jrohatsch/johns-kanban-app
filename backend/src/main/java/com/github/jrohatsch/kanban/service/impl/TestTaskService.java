@@ -68,5 +68,11 @@ public class TestTaskService implements TaskService {
         return getTasks();
     }
 
+    @Override
+    public Page<String> getTags() {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'getTags'");
+    }
+
     
 }

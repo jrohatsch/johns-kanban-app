@@ -2,6 +2,10 @@
    IronMD Global styles & Layout Components
    ========================================================================== */
 
+* {
+  box-sizing: border-box;
+}
+
 :root {
   font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background: #11111b;
@@ -20,8 +24,111 @@ body {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
-  max-width: 1400px;
   margin: 0 auto;
+}
+
+.board-layout {
+  display: flex;
+  gap: 1.25rem;
+  align-items: flex-start;
+}
+
+.tag-sidebar {
+  width: 260px;
+  flex-shrink: 0;
+  background: #1e1e2e;
+  border: 1px solid #313244;
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+.content-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.search-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  background: #1e1e2e;
+  padding: 1rem 1.25rem;
+  border-radius: 8px;
+  border: 1px solid #313244;
+}
+
+.search-label {
+  font-size: 0.75rem;
+  color: #a6adc8;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.search-input {
+  width: min(100%, 420px);
+}
+
+.tag-filter-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.tag-filter-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: #cdd6f4;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.tag-input-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.tag-input-row input {
+  width: 100%;
+}
+
+.btn-small {
+  padding: 0.45rem 0.8rem;
+  font-size: 0.8rem;
+}
+
+.tag-chip-list,
+.selected-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tag-chip,
+.selected-tag {
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid #45475a;
+  background: #11111b;
+  color: #cdd6f4;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.tag-chip.selected {
+  background: #89b4fa;
+  border-color: #89b4fa;
+  color: #11111b;
+}
+
+.selected-tag {
+  background: #313244;
+  color: #f5c2e7;
 }
 
 /* Header & Connection Management */
@@ -30,7 +137,7 @@ body {
   justify-content: space-between;
   align-items: center;
   background: #1e1e2e;
-  padding: 1.25rem;
+  padding: 0.75rem;
   border-radius: 8px;
   border: 1px solid #313244;
 }
@@ -289,14 +396,281 @@ button:hover {
   color: #888;
 }
 
+.task-page {
+  min-height: 100vh;
+  padding: 0;
+  background: #11111b;
+}
+
+.task-detail-card {
+  min-height: 100vh;
+  width: 100%;
+  background: #1e1e1e;
+  border: none;
+  border-radius: 0;
+  padding: 1rem 1.25rem 1.5rem;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.task-detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.back-link {
+  color: #89b4fa;
+  text-decoration: none;
+}
+
+.task-detail-grid {
+  display: flex;
+  gap: 1rem;
+  flex: 1;
+  min-height: 0;
+}
+
+.task-detail-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.task-top-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.task-top-row .edit-title {
+  width: 100%;
+}
+
+.task-page-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.task-empty-state {
+  max-width: 500px;
+  margin: 4rem auto;
+  text-align: center;
+}
+
+.task-tag-panel {
+  width: 300px;
+  min-width: 260px;
+  max-width: 100%;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  background: #2d2d2d;
+  border: 1px solid #3c3c3c;
+  border-radius: 8px;
+  padding: 0.75rem;
+  overflow: visible;
+}
+
+.status-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.status-label {
+  font-size: 0.8rem;
+  color: #aaa;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.status-select {
+  background: #11111b;
+  color: #cdd6f4;
+  border: 1px solid #45475a;
+  border-radius: 6px;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.task-tag-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.task-tag-create-row,
+.tag-search-input {
+  width: 100%;
+}
+
+.tag-search-input,
+.task-tag-create-row input {
+  background: #111;
+  border: 1px solid #3c3c3c;
+  color: #fff;
+  border-radius: 4px;
+  padding: 0.55rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+.task-tag-create-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.task-tag-create-row input {
+  flex: 1;
+}
+
+.tag-dropdown-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-height: 180px;
+  overflow-y: auto;
+  background: #1a1a1a;
+  border: 1px solid #3c3c3c;
+  border-radius: 4px;
+  padding: 0.35rem;
+}
+
+.tag-dropdown-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 100%;
+  background: transparent;
+  border: none;
+  color: #eaeaea;
+  text-align: left;
+  padding: 0.45rem 0.55rem;
+  border-radius: 4px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.tag-dropdown-item:hover,
+.tag-dropdown-item.selected {
+  background: #2d3c4d;
+}
+
+.tag-check {
+  color: #8be9fd;
+  font-weight: 700;
+}
+
+.selected-task-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-height: 32px;
+}
+
+.task-tags-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  background: #2d2d2d;
+  border: 1px solid #3c3c3c;
+  border-radius: 6px;
+  padding: 0.75rem;
+}
+
+.tags-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.tags-label {
+  font-size: 0.8rem;
+  color: #aaa;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.editor-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.editor-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 100%;
+  background: #007acc;
+  color: white;
+  border-radius: 999px;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tag-remove-btn {
+  background: transparent;
+  color: white;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.empty-tag-state {
+  color: #888;
+  font-size: 0.8rem;
+}
+
+.tag-editor-input-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.tag-editor-input-row input {
+  flex: 1;
+}
+
+.editor-toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  min-width: 0;
+}
+
+.mode-toggle-group {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
 .toolbar {
   background: #2d2d2d;
   padding: 6px;
   border-radius: 4px;
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   border: 1px solid #3c3c3c;
-  margin-bottom: 15px;
+  margin-bottom: 0;
+  min-width: 0;
 }
 
 .toolbar button {
@@ -321,9 +695,17 @@ button:hover {
 }
 
 .editor-pane {
-  flex: 2;
+  flex: 1;
   display: flex;
   flex-direction: column;
+  min-height: 0;
+}
+
+.task-detail-main .editor-workspace,
+.task-detail-main .editor-pane,
+.task-detail-main .markdown-editor,
+.task-detail-main .markdown-preview {
+  height: 100%;
   min-height: 0;
 }
 
@@ -346,7 +728,8 @@ button:hover {
   color: #ff9800;
 }
 
-.wysiwyg-contenteditable {
+.markdown-editor,
+.markdown-preview {
   flex: 1;
   background: #111;
   color: #fff;
@@ -355,30 +738,39 @@ button:hover {
   padding: 15px;
   overflow-y: auto;
   outline: none;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  line-height: 1.6;
+}
+
+.markdown-editor {
+  resize: none;
+}
+
+.markdown-preview {
   font-family: sans-serif;
-  line-height: 1.5;
 }
 
-.wysiwyg-contenteditable:focus {
-  border-color: #007acc;
-}
-
-.wysiwyg-contenteditable :global(h1) {
+.markdown-preview h1 {
   font-size: 1.6rem;
   margin-top: 10px;
   margin-bottom: 5px;
 }
 
-.wysiwyg-contenteditable :global(h2) {
+.markdown-preview h2 {
   font-size: 1.3rem;
   margin-top: 10px;
   margin-bottom: 5px;
 }
 
-.wysiwyg-contenteditable :global(ul),
-.wysiwyg-contenteditable :global(ol) {
+.markdown-preview ul,
+.markdown-preview ol {
   padding-left: 20px;
   margin-bottom: 10px;
+}
+
+.preview-toggle {
+  background: #f38ba8;
+  color: #11111b;
 }
 
 .private-textarea {
