@@ -17,3 +17,25 @@ services:
       # the image to create the proper subdirectory (and to support pg_upgrade).
       - ./db-data/:/var/lib/postgresql
     restart: unless-stopped
+
+  backend:
+    build:
+      context: ../backend
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://database:5432/default_database
+      SPRING_DATASOURCE_USERNAME: username
+      SPRING_DATASOURCE_PASSWORD: password
+    depends_on:
+      - database
+
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        VITE_API_BASE_URL: http://localhost:8080
+    ports:
+      - "4173:80"
+    depends_on:
+      - backend

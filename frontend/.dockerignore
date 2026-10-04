@@ -1,0 +1,8 @@
+node_modules
+.svelte-kit
+output
+build
+.git
+.gitignore
+Dockerfile
+npm-debug.log*
