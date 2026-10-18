@@ -13,6 +13,7 @@
     import "../app.css";
     import TagFilter from "../components/TagFilter.svelte";
     import TaskSearch from "../components/TaskSearch.svelte";
+    import { goto } from "$app/navigation";
 
     type ColumnKey = "Backlog" | "InProgress" | "Done";
     type ColumnMap = Record<
@@ -50,9 +51,8 @@
         return heading ? heading[1].trim() : "Untitled task";
     }
 
-    function openTaskInSeparateTab(task: Task) {
-        const url = `/task/${encodeURIComponent(task.id)}`;
-        window.open(url, "_blank", "noopener,noreferrer");
+    function openTask(task: Task) {
+        goto("/task/" + encodeURIComponent(task.id));
     }
 
     function buildTaskPayload(task: Task) {
@@ -74,8 +74,7 @@
 
         try {
             const created = await createTask(serverUrl, taskToCreate);
-            applyTaskUpdateToUI(created);
-            await loadAvailableTags();
+            openTask(created);
         } catch (error) {
             console.error("Error creating task:", error);
         }
@@ -222,14 +221,23 @@
     </header>
 
     <div class="board-layout">
-        <TagFilter bind:serverUrl={serverUrl} bind:selectedTags={selectedTags} />
-     
-        
+        <TagFilter bind:serverUrl bind:selectedTags />
+
         <div class="content-panel">
             <TaskSearch
                 bind:value={searchQuery}
                 on:search={() => void loadTasks()}
             />
+
+            <aside>
+                <button
+                    class="btn-create"
+                    type="button"
+                    on:click={() => createNewTask("Backlog")}
+                >
+                    Add new Task
+                </button>
+            </aside>
 
             <div class="board">
                 {#each Object.keys(columns) as colKey}
@@ -238,13 +246,6 @@
                         <h2>
                             {column.name}
                             <span class="counter">{column.items.length}</span>
-                            <button
-                                class="btn-create"
-                                type="button"
-                                on:click={() => createNewTask(column.name)}
-                            >
-                                +
-                            </button>
                         </h2>
 
                         <div
@@ -261,7 +262,7 @@
                                 <button
                                     class="card"
                                     type="button"
-                                    on:click={() => openTaskInSeparateTab(item)}
+                                    on:click={() => openTask(item)}
                                 >
                                     <h4>{inferTitle(item)}</h4>
 
@@ -282,5 +283,4 @@
             </div>
         </div>
     </div>
-
 </main>

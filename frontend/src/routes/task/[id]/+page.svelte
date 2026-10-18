@@ -11,6 +11,7 @@
         type Task,
     } from "$lib/api";
     import "../../../app.css";
+    import { goto } from "$app/navigation";
 
     let task: Task | null = null;
     let editorMarkdownContent = "";
@@ -127,6 +128,9 @@
                 status: normalizeStatus(task.status),
                 content: editorMarkdownContent,
             });
+
+            goto("/");
+
         } catch (error) {
             console.error("Error saving task:", error);
         }
