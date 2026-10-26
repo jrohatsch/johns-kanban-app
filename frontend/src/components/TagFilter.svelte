@@ -1,5 +1,6 @@
 <script lang="ts">
     import { getAvailableTags } from "$lib/api";
+    import { onMount } from 'svelte';
 
     export let serverUrl: string;
     export let selectedTags: string[] = [];
@@ -41,9 +42,9 @@
             : [...selectedTags, tag];
     }
 
-    $: if (serverUrl) {
+    onMount(() => {
         void loadAvailableTags();
-    }
+    });
 </script>
 
 <aside class="tag-sidebar">

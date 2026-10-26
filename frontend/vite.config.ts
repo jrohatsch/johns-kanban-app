@@ -13,7 +13,7 @@ export default defineConfig({
 			host: '127.0.0.1',
 			port: 5173
 		},
-		allowedHosts: ['localhost', '127.0.0.1']
+		allowedHosts: ['localhost', '127.0.0.1', '0.0.0.0']
 	},
 	optimizeDeps: {
 		include: []
