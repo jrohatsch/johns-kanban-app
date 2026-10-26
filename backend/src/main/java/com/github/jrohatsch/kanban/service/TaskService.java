@@ -19,6 +19,12 @@ public interface TaskService {
     public void deleteTaskById(String id);
 
     public Page<Task> getTasks(String title, String content, String status, List<String> tags, int page, int size);
-       
+
     public Page<String> getTags();
+
+    public Page<String> getStatuses();
+
+    public String createStatus(String status);
+
+    public void deleteStatus(String status);
 } 

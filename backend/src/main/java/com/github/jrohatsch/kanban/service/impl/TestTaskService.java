@@ -70,9 +70,27 @@ public class TestTaskService implements TaskService {
 
     @Override
     public Page<String> getTags() {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'getTags'");
+        return new PageImpl<>(List.of("tagA", "tagB"));
     }
 
-    
+    @Override
+    public Page<String> getStatuses() {
+        return new PageImpl<>(List.of("Backlog", "InProgress", "Done"));
+    }
+
+    @Override
+    public String createStatus(String status) {
+        if (status == null) {
+            return "";
+        }
+
+        String normalizedStatus = status.trim();
+        return normalizedStatus.isEmpty() ? "" : normalizedStatus;
+    }
+
+    @Override
+    public void deleteStatus(String status) {
+        // no-op in the in-memory test implementation
+    }
+
 }

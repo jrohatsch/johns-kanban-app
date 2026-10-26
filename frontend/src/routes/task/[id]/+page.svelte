@@ -5,6 +5,7 @@
     import {
         DEFAULT_API_BASE_URL,
         getAvailableTags,
+        getStatuses,
         getTasks,
         normalizeStatus,
         updateTask,
@@ -12,6 +13,7 @@
     } from "$lib/api";
     import "../../../app.css";
     import { goto } from "$app/navigation";
+    import ModeToggle from "../../../components/ModeToggle.svelte";
 
     let task: Task | null = null;
     let editorMarkdownContent = "";
@@ -19,6 +21,7 @@
     let tagDraft = "";
     let tagSearch = "";
     let availableTags: string[] = [];
+    let availableStatuses: string[] = [];
     let isLoading = true;
     let serverUrl = DEFAULT_API_BASE_URL;
 
@@ -28,9 +31,30 @@
     );
 
     onMount(async () => {
+        await loadAvailableStatuses();
         await loadAvailableTags();
         await loadTask();
     });
+
+    async function loadAvailableStatuses() {
+        try {
+            const statuses = await getStatuses(serverUrl, 0, 1000);
+            availableStatuses = statuses
+                .map((status) => normalizeStatus(status).trim())
+                .filter(Boolean)
+                .filter((status, index, all) => all.indexOf(status) === index)
+                .sort((left, right) => left.localeCompare(right));
+
+            if (task && task.status && !availableStatuses.includes(task.status)) {
+                availableStatuses = [...availableStatuses, normalizeStatus(task.status)]
+                    .filter((status, index, all) => all.indexOf(status) === index)
+                    .sort((left, right) => left.localeCompare(right));
+            }
+        } catch (error) {
+            console.error("Error loading statuses:", error);
+            availableStatuses = [];
+        }
+    }
 
     async function loadAvailableTags() {
         try {
@@ -205,7 +229,7 @@
 </script>
 
 <svelte:head>
-    <title>{task?.title ? `${task.title} | IronMD` : "Task | IronMD"}</title>
+    <title>John's Kanban Board</title>
 </svelte:head>
 
 <main class="task-page">
@@ -227,9 +251,15 @@
                     <div class="status-panel">
                         <label class="status-label" for="task-status">Status</label>
                         <select id="task-status" class="status-select" bind:value={task.status}>
-                            <option value="Backlog">Backlog</option>
-                            <option value="InProgress">In Progress</option>
-                            <option value="Done">Done</option>
+                            {#if availableStatuses.length === 0}
+                                <option value={normalizeStatus(task.status)} selected>
+                                    {normalizeStatus(task.status)}
+                                </option>
+                            {:else}
+                                {#each availableStatuses as status}
+                                    <option value={status}>{status}</option>
+                                {/each}
+                            {/if}
                         </select>
                     </div>
 
@@ -321,12 +351,12 @@
 
                     <div class="editor-toolbar-row">
                         <div class="mode-toggle-group">
-                            <button
-                                type="button"
-                                class="preview-toggle"
-                                on:click={() => execCmd("toggle-preview")}
-                                >{showPreview ? "Edit" : "Preview"}</button
-                            >
+                            <ModeToggle
+                                isActive={showPreview}
+                                activeLabel="Edit"
+                                inactiveLabel="Preview"
+                                on:toggle={() => execCmd("toggle-preview")}
+                            />
                         </div>
 
                         {#if !showPreview}

@@ -4,6 +4,7 @@ version: "3"
 services:
   database:
     image: "postgres:latest"
+    container_name: johns-kanban-database
     ports:
       - 5432:5432
 
@@ -19,6 +20,7 @@ services:
     restart: unless-stopped
 
   backend:
+    container_name: johns-kanban-backend
     build:
       context: ../backend
     ports:
@@ -31,6 +33,7 @@ services:
       - database
 
   frontend:
+    container_name: johns-kanban-frontend
     build:
       context: ../frontend
       args:

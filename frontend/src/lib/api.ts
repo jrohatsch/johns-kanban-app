@@ -1,5 +1,3 @@
-export type TaskStatus = "Backlog" | "InProgress" | "Done";
-
 export type Task = {
 	id: string;
 	title?: string;
@@ -54,21 +52,19 @@ async function requestJson<T>(
 	}
 
 	const text = await response.text();
-	return text ? (JSON.parse(text) as T) : (undefined as T);
+	if (!text) {
+		return undefined as T;
+	}
+
+	try {
+		return JSON.parse(text) as T;
+	} catch {
+		return text as T;
+	}
 }
 
-export function normalizeStatus(status?: string): TaskStatus {
-	const normalized = (status ?? "").trim();
-
-	if (normalized === "InProgress" || normalized === "in progress" || normalized === "In Progress") {
-		return "InProgress";
-	}
-
-	if (normalized === "Done" || normalized === "done") {
-		return "Done";
-	}
-
-	return "Backlog";
+export function normalizeStatus(status?: string): string {
+	return status === undefined ? "undefined" : status;
 }
 
 export type TaskInput = {
@@ -119,6 +115,48 @@ export async function getAvailableTags(
 
 	const response = await requestJson<TagPage>(baseUrl, `/tags?${params.toString()}`);
 	return Array.isArray(response?.content) ? response.content : [];
+}
+
+export async function getStatuses(
+	baseUrl: string = DEFAULT_API_BASE_URL,
+	page: number = 0,
+	size: number = 1000,
+): Promise<string[]> {
+	const params = new URLSearchParams();
+	params.set("page", String(page));
+	params.set("size", String(size));
+
+	const response = await requestJson<TagPage>(baseUrl, `/status?${params.toString()}`);
+	return Array.isArray(response?.content) ? response.content : [];
+}
+
+export async function createStatus(
+	baseUrl: string = DEFAULT_API_BASE_URL,
+	status: string,
+): Promise<string> {
+	const trimmedStatus = status.trim();
+	if (!trimmedStatus) {
+		return "";
+	}
+
+	return requestJson<string>(baseUrl, "/status/create", {
+		method: "POST",
+		body: JSON.stringify(trimmedStatus),
+	});
+}
+
+export async function deleteStatus(
+	baseUrl: string = DEFAULT_API_BASE_URL,
+	status: string,
+): Promise<void> {
+	const trimmedStatus = status.trim();
+	if (!trimmedStatus) {
+		return;
+	}
+
+	await requestJson<void>(baseUrl, `/status/${encodeURIComponent(trimmedStatus)}`, {
+		method: "DELETE",
+	});
 }
 
 export async function createTask(

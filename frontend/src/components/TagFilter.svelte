@@ -85,19 +85,5 @@
                 {/each}
             </div>
         {/if}
-
-        {#if selectedTags.length > 0}
-            <div class="selected-tag-list">
-                {#each selectedTags as tag}
-                    <button
-                        type="button"
-                        class="selected-tag"
-                        on:click={() => toggleTag(tag)}
-                    >
-                        {tag} ×
-                    </button>
-                {/each}
-            </div>
-        {/if}
     </div>
 </aside>

@@ -3,8 +3,11 @@
     import { dndzone } from "svelte-dnd-action";
     import {
         DEFAULT_API_BASE_URL,
+        createStatus,
         createTask,
+        deleteStatus,
         getAvailableTags,
+        getStatuses,
         getTasks,
         normalizeStatus,
         updateTask,
@@ -14,30 +17,30 @@
     import TagFilter from "../components/TagFilter.svelte";
     import TaskSearch from "../components/TaskSearch.svelte";
     import { goto } from "$app/navigation";
+    import ModeToggle from "../components/ModeToggle.svelte";
 
-    type ColumnKey = "Backlog" | "InProgress" | "Done";
-    type ColumnMap = Record<
-        ColumnKey,
-        { id: ColumnKey; name: string; items: Task[] }
-    >;
+    type Column = { id: string; name: string; items: Task[] };
+    type ColumnMap = Record<string, Column>;
 
     let searchQuery = "";
     let selectedTags: string[] = [];
     let availableTags: string[] = [];
     let serverUrl = DEFAULT_API_BASE_URL;
+    let columnEditMode = false;
+    let editingColumn: string | null = null;
+    let renameDrafts: Record<string, string> = {};
+    let pendingColumnDeletions = new Set<string>();
+    let pendingUnsavedColumns = new Set<string>();
 
     $: if (selectedTags !== undefined) {
         void loadTasks();
     }
 
-    let columns: ColumnMap = {
-        Backlog: { id: "Backlog", name: "Backlog", items: [] },
-        InProgress: { id: "InProgress", name: "In Progress", items: [] },
-        Done: { id: "Done", name: "Done", items: [] },
-    };
+    let columns: ColumnMap = {}
 
     onMount(async () => {
         await loadAvailableTags();
+        await loadStatuses();
         await loadTasks();
     });
 
@@ -93,6 +96,41 @@
         }
     }
 
+    async function loadStatuses() {
+        try {
+            const statuses = await getStatuses(serverUrl, 0, 1000);
+            const existingColumns = { ...columns };
+            const backendStatuses = Array.from(
+                new Set(
+                    statuses
+                        .map((status) => normalizeStatus(status))
+                        .filter((status) => status && status.trim()),
+                ),
+            );
+
+            const nextColumns: ColumnMap = {};
+
+            for (const status of backendStatuses) {
+                nextColumns[status] = {
+                    id: status,
+                    name: status,
+                    items: existingColumns[status]?.items ?? [],
+                };
+            }
+
+            for (const [key, column] of Object.entries(existingColumns)) {
+                if (!(key in nextColumns)) {
+                    nextColumns[key] = { ...column };
+                }
+            }
+
+            columns = nextColumns;
+        } catch (error) {
+            console.error("Error loading statuses:", error);
+            columns = {};
+        }
+    }
+
     async function searchTasksByTerm(
         term: string,
         tags: string[],
@@ -145,24 +183,33 @@
     }
 
     function distributeTasks(taskList: Task[]) {
-        columns = {
-            Backlog: { ...columns.Backlog, items: [] },
-            InProgress: { ...columns.InProgress, items: [] },
-            Done: { ...columns.Done, items: [] },
-        };
+        const nextColumns: ColumnMap = {};
+
+        for (const [columnId, column] of Object.entries(columns)) {
+            nextColumns[columnId] = { ...column, items: [] };
+        }
 
         for (const task of taskList) {
             const status = normalizeStatus(task.status);
             task.status = status;
 
-            if (status in columns) {
-                columns[status as ColumnKey].items.push(task);
+            if (status in nextColumns) {
+                nextColumns[status].items.push(task);
+                continue;
             }
+
+            nextColumns[status] = {
+                id: status,
+                name: status,
+                items: [task],
+            };
         }
+
+        columns = nextColumns;
     }
 
     function applyTaskUpdateToUI(task: Task) {
-        for (const key of Object.keys(columns) as ColumnKey[]) {
+        for (const key of Object.keys(columns)) {
             columns[key].items = columns[key].items.filter(
                 (item) => item.id !== task.id,
             );
@@ -171,18 +218,242 @@
         const status = normalizeStatus(task.status);
         task.status = status;
 
-        if (status in columns) {
-            columns[status].items.push(task);
+        if (!(status in columns)) {
+            columns[status] = {
+                id: status,
+                name: status,
+                items: [],
+            };
         }
 
+        columns[status].items.push(task);
         columns = { ...columns };
     }
 
-    function handleDndConsider(columnId: ColumnKey, event: CustomEvent) {
+    async function persistPendingColumnDeletions() {
+        if (pendingColumnDeletions.size === 0) {
+            return;
+        }
+
+        const deletions = Array.from(pendingColumnDeletions);
+        pendingColumnDeletions.clear();
+
+        for (const columnId of deletions) {
+            try {
+                await deleteStatus(serverUrl, columnId);
+            } catch (error) {
+                console.error("Error deleting status:", error);
+                pendingColumnDeletions.add(columnId);
+            }
+        }
+
+        await loadStatuses();
+        await loadTasks();
+    }
+
+    function discardUnsavedColumns() {
+        if (pendingUnsavedColumns.size === 0) {
+            return;
+        }
+
+        const nextColumns: ColumnMap = {};
+
+        for (const [key, column] of Object.entries(columns)) {
+            if (!pendingUnsavedColumns.has(key)) {
+                nextColumns[key] = column;
+            }
+        }
+
+        columns = nextColumns;
+        pendingUnsavedColumns.clear();
+    }
+
+    async function toggleColumnEditMode() {
+        const nextValue = !columnEditMode;
+
+        if (nextValue) {
+            for (const [key, column] of Object.entries(columns)) {
+                renameDrafts[key] = column.name;
+            }
+            editingColumn = null;
+        } else {
+            if (pendingColumnDeletions.size > 0) {
+                await persistPendingColumnDeletions();
+            }
+
+            const keys = Object.keys(renameDrafts);
+            for (const key of keys) {
+                const draft = (renameDrafts[key] ?? "").trim();
+                const currentName = columns[key]?.name ?? key;
+                if (draft && draft !== currentName) {
+                    await saveColumnRename(key);
+                }
+            }
+
+            discardUnsavedColumns();
+            renameDrafts = {};
+            editingColumn = null;
+        }
+
+        columnEditMode = nextValue;
+    }
+
+    async function addColumn() {
+        let newColumnId = "New Column";
+        let suffix = 2;
+
+        while (Object.prototype.hasOwnProperty.call(columns, newColumnId)) {
+            newColumnId = `New Column ${suffix}`;
+            suffix += 1;
+        }
+
+        columns = {
+            ...columns,
+            [newColumnId]: {
+                id: newColumnId,
+                name: newColumnId,
+                items: [],
+            },
+        };
+
+        pendingUnsavedColumns.add(newColumnId);
+        editingColumn = newColumnId;
+        renameDrafts[newColumnId] = newColumnId;
+    }
+
+    function removeColumn(columnId: string) {
+        if ((columns[columnId]?.items?.length ?? 0) > 0) {
+            return;
+        }
+
+        const nextColumns: ColumnMap = {};
+
+        for (const [key, column] of Object.entries(columns)) {
+            if (key !== columnId) {
+                nextColumns[key] = column;
+            }
+        }
+
+        columns = nextColumns;
+        pendingColumnDeletions.add(columnId);
+
+        if (editingColumn === columnId) {
+            editingColumn = null;
+        }
+        delete renameDrafts[columnId];
+    }
+
+    function startColumnRename(columnId: string) {
+        editingColumn = columnId;
+        renameDrafts[columnId] = columns[columnId]?.name ?? columnId;
+    }
+
+    function cancelColumnRename() {
+        editingColumn = null;
+        renameDrafts = {};
+    }
+
+    async function saveColumnRename(columnId: string) {
+        const draft = (renameDrafts[columnId] ?? "").trim();
+        if (!draft) {
+            if (pendingUnsavedColumns.has(columnId)) {
+                const nextColumns: ColumnMap = {};
+
+                for (const [key, column] of Object.entries(columns)) {
+                    if (key !== columnId) {
+                        nextColumns[key] = column;
+                    }
+                }
+
+                columns = nextColumns;
+                pendingUnsavedColumns.delete(columnId);
+            }
+            cancelColumnRename();
+            return;
+        }
+
+        if (draft in columns && draft !== columnId) {
+            cancelColumnRename();
+            return;
+        }
+
+        if (columnId !== draft) {
+            const renamedColumn = columns[columnId];
+
+            if (pendingUnsavedColumns.has(columnId)) {
+                const createdStatus = await createStatus(serverUrl, draft);
+                const finalColumnName = normalizeStatus(createdStatus).trim() || draft;
+
+                const nextColumns: ColumnMap = {};
+
+                for (const [key, column] of Object.entries(columns)) {
+                    if (key !== columnId) {
+                        nextColumns[key] = column;
+                    }
+                }
+
+                nextColumns[finalColumnName] = {
+                    ...renamedColumn,
+                    id: finalColumnName,
+                    name: finalColumnName,
+                    items: renamedColumn.items,
+                };
+
+                columns = nextColumns;
+                pendingUnsavedColumns.delete(columnId);
+                editingColumn = finalColumnName;
+                renameDrafts = {};
+                await loadTasks();
+                return;
+            }
+
+            const createdStatus = await createStatus(serverUrl, draft);
+            const finalColumnName = normalizeStatus(createdStatus).trim() || draft;
+
+            for (const task of renamedColumn.items) {
+                await updateTask(serverUrl, task.id, {
+                    ...buildTaskPayload(task),
+                    status: finalColumnName,
+                });
+            }
+
+            await deleteStatus(serverUrl, columnId);
+
+            const nextColumns: ColumnMap = {};
+
+            for (const [key, column] of Object.entries(columns)) {
+                if (key === columnId) {
+                    nextColumns[finalColumnName] = {
+                        ...column,
+                        id: finalColumnName,
+                        name: finalColumnName,
+                        items: column.items,
+                    };
+                    continue;
+                }
+
+                nextColumns[key] = column;
+            }
+
+            columns = nextColumns;
+            editingColumn = finalColumnName;
+            renameDrafts = {};
+            await loadTasks();
+            return;
+        }
+
+        columns[columnId].name = draft;
+        columns = { ...columns };
+        editingColumn = null;
+        renameDrafts = {};
+        pendingUnsavedColumns.delete(columnId);
+    }
+
+    function handleDndConsider(columnId: string, event: CustomEvent) {
         columns[columnId].items = event.detail.items;
     }
 
-    async function handleDndFinalize(columnId: ColumnKey, event: CustomEvent) {
+    async function handleDndFinalize(columnId: string, event: CustomEvent) {
         columns[columnId].items = event.detail.items;
         columns = { ...columns };
 
@@ -209,9 +480,9 @@
         }
     }
 
-    const handleConsider = (columnId: ColumnKey) => (event: CustomEvent) =>
+    const handleConsider = (columnId: string) => (event: CustomEvent) =>
         handleDndConsider(columnId, event);
-    const handleFinalize = (columnId: ColumnKey) => (event: CustomEvent) =>
+    const handleFinalize = (columnId: string) => (event: CustomEvent) =>
         handleDndFinalize(columnId, event);
 </script>
 
@@ -221,15 +492,8 @@
     </header>
 
     <div class="board-layout">
-        <TagFilter bind:serverUrl bind:selectedTags />
-
-        <div class="content-panel">
-            <TaskSearch
-                bind:value={searchQuery}
-                on:search={() => void loadTasks()}
-            />
-
-            <aside>
+        <div class="left-column">
+            <aside class="board-controls">
                 <button
                     class="btn-create"
                     type="button"
@@ -237,16 +501,66 @@
                 >
                     Add new Task
                 </button>
+                <ModeToggle
+                    isActive={columnEditMode}
+                    activeLabel="Done"
+                    inactiveLabel="Edit"
+                    on:toggle={toggleColumnEditMode}
+                />
+                {#if columnEditMode}
+                    <button
+                        type="button"
+                        class="btn-small btn-column-add"
+                        on:click={addColumn}
+                    >
+                        Add Column
+                    </button>
+                {/if}
             </aside>
+
+            <TagFilter bind:serverUrl bind:selectedTags />
+        </div>
+
+        <div class="content-panel">
+            <TaskSearch
+                bind:value={searchQuery}
+                on:search={() => void loadTasks()}
+            />
 
             <div class="board">
                 {#each Object.keys(columns) as colKey}
-                    {@const column = columns[colKey as ColumnKey]}
+                    {@const column = columns[colKey]}
                     <div class="column">
-                        <h2>
-                            {column.name}
-                            <span class="counter">{column.items.length}</span>
-                        </h2>
+                        <div class="column-header">
+                            {#if columnEditMode}
+                                <div class="column-title-editor">
+                                    <input
+                                        class="column-name-input"
+                                        bind:value={renameDrafts[colKey]}
+                                        aria-label={`Rename ${column.name}`}
+                                    />
+                                </div>
+                            {:else}
+                                <h2>
+                                    {column.name}
+                                    <span class="counter">{column.items.length}</span>
+                                </h2>
+                            {/if}
+
+                            {#if columnEditMode}
+                                <div class="column-actions">
+                                    {#if column.items.length === 0}
+                                        <button
+                                            type="button"
+                                            class="btn-small btn-column-remove"
+                                            on:click={() => removeColumn(colKey)}
+                                        >
+                                            Remove
+                                        </button>
+                                    {/if}
+                                </div>
+                            {/if}
+                        </div>
 
                         <div
                             class="dropzone"
@@ -255,8 +569,8 @@
                                 flipDurationMs: 200,
                                 type: "tasks",
                             }}
-                            on:consider={handleConsider(colKey as ColumnKey)}
-                            on:finalize={handleFinalize(colKey as ColumnKey)}
+                            on:consider={handleConsider(colKey)}
+                            on:finalize={handleFinalize(colKey)}
                         >
                             {#each column.items as item (item.id)}
                                 <button

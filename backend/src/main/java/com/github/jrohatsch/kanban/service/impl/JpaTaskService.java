@@ -11,9 +11,12 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.github.jrohatsch.kanban.dto.TaskWithoutId;
+import com.github.jrohatsch.kanban.entity.Status;
 import com.github.jrohatsch.kanban.entity.Task;
+import com.github.jrohatsch.kanban.repository.StatusRepository;
 import com.github.jrohatsch.kanban.repository.TaskRepository;
 import com.github.jrohatsch.kanban.service.TaskService;
 
@@ -23,6 +26,9 @@ import jakarta.persistence.criteria.Predicate;
 public class JpaTaskService implements TaskService {
     @Autowired
     TaskRepository taskRepository;
+
+    @Autowired
+    StatusRepository statusRepository;
 
     @Override
     public Task createTask(TaskWithoutId task) {
@@ -93,6 +99,75 @@ public class JpaTaskService implements TaskService {
     @Override
     public Page<String> getTags() {
         return new PageImpl<String>(taskRepository.findAllDistinctTags());
+    }
+
+    @Override
+    public Page<String> getStatuses() {
+        List<String> statuses = statusRepository.findAllByOrderByNameAsc().stream()
+                .map(Status::getName)
+                .toList();
+
+        if (statuses.isEmpty()) {
+            List<String> defaultStatuses = List.of("Backlog", "InProgress", "Done");
+            for (String defaultStatus : defaultStatuses) {
+                if (!statusRepository.existsByName(defaultStatus)) {
+                    statusRepository.save(new Status(defaultStatus));
+                }
+            }
+            statuses = statusRepository.findAllByOrderByNameAsc().stream()
+                    .map(Status::getName)
+                    .toList();
+        }
+
+        return new PageImpl<>(statuses);
+    }
+
+    @Override
+    public String createStatus(String status) {
+        if (status == null) {
+            return "";
+        }
+
+        String normalizedStatus = status.trim();
+        if (normalizedStatus.isEmpty()) {
+            return "";
+        }
+
+        if (normalizedStatus.startsWith("\"") && normalizedStatus.endsWith("\"")) {
+            normalizedStatus = normalizedStatus.substring(1, normalizedStatus.length() - 1).trim();
+        }
+
+        if (normalizedStatus.isEmpty()) {
+            return "";
+        }
+
+        if (statusRepository.existsByName(normalizedStatus)) {
+            return normalizedStatus;
+        }
+
+        return statusRepository.save(new Status(normalizedStatus)).getName();
+    }
+
+    @Override
+    @Transactional
+    public void deleteStatus(String status) {
+        if (status == null || status.isBlank()) {
+            return;
+        }
+
+        String trimmedStatus = status.trim();
+        List<String> remainingStatuses = statusRepository.findAllByOrderByNameAsc().stream()
+                .map(Status::getName)
+                .filter(name -> !name.equalsIgnoreCase(trimmedStatus))
+                .toList();
+
+        String fallbackStatus = remainingStatuses.isEmpty() ? "Backlog" : remainingStatuses.get(0);
+        if (trimmedStatus.equalsIgnoreCase("Backlog") && !remainingStatuses.isEmpty()) {
+            fallbackStatus = remainingStatuses.get(0);
+        }
+
+        taskRepository.updateStatusForTasks(trimmedStatus, fallbackStatus);
+        statusRepository.deleteByName(trimmedStatus);
     }
 
 }

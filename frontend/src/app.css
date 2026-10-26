@@ -12,11 +12,17 @@
   color: #cdd6f4;
 }
 
+html,
+body {
+  height: 100%;
+}
+
 body {
   margin: 0;
   padding: 1.5rem;
   background: #11111b;
   color: #cdd6f4;
+  overflow: hidden;
 }
 
 /* App Main Container */
@@ -25,16 +31,31 @@ body {
   flex-direction: column;
   gap: 1.5rem;
   margin: 0 auto;
+  min-height: calc(100vh - 3rem);
+  height: calc(100vh - 3rem);
+  overflow: hidden;
 }
 
 .board-layout {
   display: flex;
   gap: 1.25rem;
-  align-items: flex-start;
+  align-items: stretch;
+  min-height: 0;
+  flex: 1;
+  height: 100%;
+}
+
+.left-column {
+  width: 260px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  align-self: stretch;
 }
 
 .tag-sidebar {
-  width: 260px;
+  width: 100%;
   flex-shrink: 0;
   background: #1e1e2e;
   border: 1px solid #313244;
@@ -47,6 +68,9 @@ body {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
 }
 
 .search-panel {
@@ -246,11 +270,40 @@ button:hover {
   background: #a6e3a1;
 }
 
+.board-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.25rem 0;
+}
+
+.btn-column-add {
+  background: #a6e3a1;
+  color: #11111b;
+}
+
+.column-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.btn-column-remove {
+  background: #f38ba8;
+  color: #11111b;
+}
+
 /* Kanban Board Architecture */
 .board {
   display: flex;
   gap: 1.25rem;
-  align-items: flex-start;
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
 }
 
 .column {
@@ -258,20 +311,68 @@ button:hover {
   border-radius: 8px;
   width: 33.333%;
   padding: 1rem;
-  min-height: 500px;
+  min-height: 0;
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
   border: 1px solid #313244;
+  max-height: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.column-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
 }
 
 .column h2 {
   font-size: 1.1rem;
-  margin: 0 0 1.25rem 0;
+  margin: 0;
   border-bottom: 2px solid #313244;
   padding-bottom: 0.5rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex: 1;
+}
+
+.column-title-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.column-name-input {
+  width: 100%;
+  min-width: 0;
+}
+
+.column-title-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.btn-column-edit,
+.btn-save-column,
+.btn-cancel-column {
+  font-size: 0.72rem;
+  padding: 0.35rem 0.6rem;
+}
+
+.btn-save-column {
+  background: #a6e3a1;
+  color: #11111b;
+}
+
+.btn-cancel-column {
+  background: #3c3c3c;
+  color: #fff;
 }
 
 .counter {
@@ -284,11 +385,15 @@ button:hover {
 
 /* Drag and Drop Container Zone */
 .dropzone {
-  flex-grow: 1;
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  min-height: 400px;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 0.25rem;
+  scrollbar-gutter: stable;
 }
 
 /* Kanban Cards Structure */
@@ -397,13 +502,16 @@ button:hover {
 }
 
 .task-page {
-  min-height: 100vh;
+  height: calc(100vh - 3rem);
+  max-height: calc(100vh - 3rem);
+  overflow: hidden;
   padding: 0;
   background: #11111b;
 }
 
 .task-detail-card {
-  min-height: 100vh;
+  height: calc(100vh - 3rem);
+  max-height: calc(100vh - 3rem);
   width: 100%;
   background: #1e1e1e;
   border: none;
@@ -412,6 +520,7 @@ button:hover {
   box-shadow: none;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .task-detail-header {
@@ -653,6 +762,7 @@ button:hover {
   gap: 0.75rem;
   margin-bottom: 1rem;
   min-width: 0;
+  flex-wrap: wrap;
 }
 
 .mode-toggle-group {
@@ -771,6 +881,17 @@ button:hover {
 .preview-toggle {
   background: #f38ba8;
   color: #11111b;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+.preview-toggle:hover {
+  filter: brightness(1.05);
 }
 
 .private-textarea {
