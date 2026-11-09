@@ -1,25 +1,38 @@
 package com.github.jrohatsch.kanban.controller;
 
+import java.util.List;
+import java.util.UUID;
+
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
-import com.github.jrohatsch.kanban.service.TaskService;
+import com.github.jrohatsch.kanban.entity.Tag;
+import com.github.jrohatsch.kanban.repository.TagRepository;
 
 @Controller
 @RequestMapping("tags")
 public class Tags {
     @Autowired
-    TaskService taskService;
+    TagRepository tagRepository;
 
     @GetMapping("")
-    public @ResponseBody Page<String> getTasks(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return taskService.getTags();
+    public @ResponseBody List<Tag> getTags() {
+        return tagRepository.findAll();
+    }
+
+    @PostMapping("/create")
+    public @ResponseBody Tag createTag(@RequestBody Tag tag) {
+        if (tag == null || tag.getName() == null || tag.getName().isBlank()) {
+            throw new IllegalArgumentException("Tag name is required");
+        }
+
+        String normalizedName = tag.getName().trim();
+        return tagRepository.findByName(normalizedName)
+                .orElseGet(() -> tagRepository.save(new Tag(UUID.randomUUID().toString(), normalizedName)));
     }
 }

@@ -64,7 +64,7 @@ public class Tasks {
             }
 
             if (!Objects.equals(updatedTask.tags(), task.getTags())) {
-                task.setTags(updatedTask.tags());
+                task.setTags(taskService.resolveTags(updatedTask.tags()));
             }
 
             if (!Objects.equals(updatedTask.content(), task.getContent())) {

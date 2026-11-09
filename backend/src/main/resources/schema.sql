@@ -1,0 +1,39 @@
+CREATE TABLE IF NOT EXISTS task (
+    id VARCHAR(255) NOT NULL,
+    status VARCHAR(255),
+    title VARCHAR(255),
+    content TEXT,
+    PRIMARY KEY (id)
+);
+
+CREATE TABLE IF NOT EXISTS status (
+    name VARCHAR(255) NOT NULL,
+    PRIMARY KEY (name)
+);
+
+CREATE TABLE IF NOT EXISTS tag (
+    id VARCHAR(255) NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE (name)
+);
+
+CREATE TABLE IF NOT EXISTS task_tags (
+    task_id VARCHAR(255) NOT NULL,
+    tag_id VARCHAR(255) NOT NULL,
+    PRIMARY KEY (task_id, tag_id),
+    CONSTRAINT fk_task_tags_task FOREIGN KEY (task_id) REFERENCES task(id),
+    CONSTRAINT fk_task_tags_tag FOREIGN KEY (tag_id) REFERENCES tag(id)
+);
+
+INSERT INTO status (name)
+SELECT 'Backlog'
+WHERE NOT EXISTS (SELECT 1 FROM status WHERE name = 'Backlog');
+
+INSERT INTO status (name)
+SELECT 'InProgress'
+WHERE NOT EXISTS (SELECT 1 FROM status WHERE name = 'InProgress');
+
+INSERT INTO status (name)
+SELECT 'Done'
+WHERE NOT EXISTS (SELECT 1 FROM status WHERE name = 'Done');

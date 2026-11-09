@@ -16,8 +16,14 @@ task
 |--|------|-------|
 |abc|Backlog|"# Hello"|
 
+tag
+|id|name|
+|--|----|
+|tag-1|New|
+|tag-2|urgent|
+
 task_tags
-|task_id|tag|
-|-------|---|
-|abc|New|
-|abc|urgent|
+|task_id|tag_id|
+|-------|------|
+|abc|tag-1|
+|abc|tag-2|

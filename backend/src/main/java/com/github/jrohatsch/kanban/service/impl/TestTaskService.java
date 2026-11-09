@@ -10,6 +10,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 
+import com.github.jrohatsch.kanban.entity.Tag;
 import com.github.jrohatsch.kanban.entity.Task;
 import com.github.jrohatsch.kanban.dto.TaskWithoutId;
 import com.github.jrohatsch.kanban.service.TaskService;
@@ -19,7 +20,7 @@ public class TestTaskService implements TaskService {
 
     @Override
     public Task createTask(TaskWithoutId task) {
-        return new Task(UUID.randomUUID().toString(), task.title(), task.tags(), task.status(), task.content());
+        return new Task(UUID.randomUUID().toString(), task.title(), resolveTags(task.tags()), task.status(), task.content());
     }
 
     @Override
@@ -41,7 +42,7 @@ public class TestTaskService implements TaskService {
         String status = "Backlog";
         String title = "Best Title";
         
-        return Optional.of(new Task(id, title, tags,status, content));
+        return Optional.of(new Task(id, title, resolveTags(tags), status, content));
     }
 
     @Override
@@ -93,4 +94,21 @@ public class TestTaskService implements TaskService {
         // no-op in the in-memory test implementation
     }
 
+    @Override
+    public Set<Tag> resolveTags(Set<String> tagNames) {
+        if (tagNames == null || tagNames.isEmpty()) {
+            return new HashSet<>();
+        }
+
+        Set<Tag> resolvedTags = new HashSet<>();
+        for (String tagName : tagNames) {
+            if (tagName != null && !tagName.isBlank()) {
+                resolvedTags.add(new Tag(UUID.randomUUID().toString(), tagName.trim()));
+            }
+        }
+
+        return resolvedTags;
+    }
 }
+
+

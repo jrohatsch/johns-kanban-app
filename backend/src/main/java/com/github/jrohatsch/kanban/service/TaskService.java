@@ -2,11 +2,13 @@ package com.github.jrohatsch.kanban.service;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.data.domain.Page;
 
-import com.github.jrohatsch.kanban.entity.Task;
 import com.github.jrohatsch.kanban.dto.TaskWithoutId;
+import com.github.jrohatsch.kanban.entity.Tag;
+import com.github.jrohatsch.kanban.entity.Task;
 
 public interface TaskService {
 
@@ -27,4 +29,7 @@ public interface TaskService {
     public String createStatus(String status);
 
     public void deleteStatus(String status);
-} 
+
+    public Set<Tag> resolveTags(Set<String> tagNames);
+}
+

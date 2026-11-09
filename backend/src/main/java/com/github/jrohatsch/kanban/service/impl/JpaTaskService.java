@@ -1,9 +1,14 @@
 package com.github.jrohatsch.kanban.service.impl;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -15,11 +20,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.github.jrohatsch.kanban.dto.TaskWithoutId;
 import com.github.jrohatsch.kanban.entity.Status;
+import com.github.jrohatsch.kanban.entity.Tag;
 import com.github.jrohatsch.kanban.entity.Task;
 import com.github.jrohatsch.kanban.repository.StatusRepository;
+import com.github.jrohatsch.kanban.repository.TagRepository;
 import com.github.jrohatsch.kanban.repository.TaskRepository;
 import com.github.jrohatsch.kanban.service.TaskService;
 
+import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 
 @Component
@@ -30,6 +38,9 @@ public class JpaTaskService implements TaskService {
     @Autowired
     StatusRepository statusRepository;
 
+    @Autowired
+    TagRepository tagRepository;
+
     @Override
     public Task createTask(TaskWithoutId task) {
         String newID = UUID.randomUUID().toString();
@@ -38,7 +49,7 @@ public class JpaTaskService implements TaskService {
             newID = UUID.randomUUID().toString();
         }
 
-        return taskRepository.save(new Task(newID, task.title(), task.tags(), task.status(), task.content()));
+        return taskRepository.save(new Task(newID, task.title(), resolveTags(task.tags()), task.status(), task.content()));
     }
 
     @Override
@@ -58,8 +69,10 @@ public class JpaTaskService implements TaskService {
 
     @Override
     public Page<Task> getTasks(String title, String content, String status, List<String> tags, int page, int size) {
-        // initialize specification to match all tasks
-        Specification<Task> specification = (root, query, cb) -> cb.conjunction();
+        Specification<Task> specification = (root, query, cb) -> {
+            query.distinct(true);
+            return cb.conjunction();
+        };
 
         if (title != null && !title.isBlank()) {
             specification = specification.and((root, query, cb) ->
@@ -78,10 +91,13 @@ public class JpaTaskService implements TaskService {
 
         if (tags != null && !tags.isEmpty()) {
             specification = specification.and((root, query, cb) -> {
+                query.distinct(true);
                 List<Predicate> tagPredicates = new ArrayList<>();
                 for (String tag : tags) {
                     if (tag != null && !tag.isBlank()) {
-                        tagPredicates.add(cb.isMember(tag.trim(), root.get("tags")));
+                        String normalizedTag = tag.trim();
+                        tagPredicates.add(
+                            cb.equal(cb.lower(root.join("tags", JoinType.INNER).get("name")), normalizedTag.toLowerCase()));
                     }
                 }
                 if (tagPredicates.isEmpty()) {
@@ -98,7 +114,11 @@ public class JpaTaskService implements TaskService {
 
     @Override
     public Page<String> getTags() {
-        return new PageImpl<String>(taskRepository.findAllDistinctTags());
+        List<String> tags = tagRepository.findAll().stream()
+                .map(Tag::getName)
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .toList();
+        return new PageImpl<>(tags);
     }
 
     @Override
@@ -170,4 +190,34 @@ public class JpaTaskService implements TaskService {
         statusRepository.deleteByName(trimmedStatus);
     }
 
+    @Override
+    public Set<Tag> resolveTags(Set<String> tagNames) {
+        if (tagNames == null || tagNames.isEmpty()) {
+            return new LinkedHashSet<>();
+        }
+
+        Set<String> normalizedNames = tagNames.stream()
+                .filter(tagName -> tagName != null && !tagName.isBlank())
+                .map(tagName -> tagName.trim())
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+
+        if (normalizedNames.isEmpty()) {
+            return new LinkedHashSet<>();
+        }
+
+        Map<String, Tag> existingTags = tagRepository.findAllByNameIn(normalizedNames).stream()
+                .collect(Collectors.toMap(Tag::getName, Function.identity(), (existing, duplicate) -> existing));
+
+        Set<Tag> resolvedTags = new LinkedHashSet<>();
+        for (String tagName : normalizedNames) {
+            Tag existingTag = existingTags.get(tagName);
+            if (existingTag == null) {
+                existingTag = tagRepository.save(new Tag(UUID.randomUUID().toString(), tagName));
+            }
+            resolvedTags.add(existingTag);
+        }
+
+        return resolvedTags;
+    }
 }
+
