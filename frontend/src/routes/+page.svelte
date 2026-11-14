@@ -2,7 +2,7 @@
     import { onMount } from "svelte";
     import { dndzone } from "svelte-dnd-action";
     import {
-        DEFAULT_API_BASE_URL,
+        BACKEND_API_URL,
         createStatus,
         createTask,
         deleteStatus,
@@ -25,7 +25,7 @@
     let searchQuery = "";
     let selectedTags: string[] = [];
     let availableTags: string[] = [];
-    let serverUrl = DEFAULT_API_BASE_URL;
+    let serverUrl = BACKEND_API_URL;
     let columnEditMode = false;
     let editingColumn: string | null = null;
     let renameDrafts: Record<string, string> = {};

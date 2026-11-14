@@ -22,19 +22,15 @@ export type TagPage = {
 	size: number;
 };
 
-export const DEFAULT_API_BASE_URL =
-	import.meta.env.VITE_API_BASE_URL;
-
-function normalizeBaseUrl(baseUrl: string): string {
-	return baseUrl.trim().replace(/\/$/, "").replace(/\/api$/, "");
-}
+export const BACKEND_API_URL =
+	import.meta.env.VITE_API_BASE_URL !== undefined ? import.meta.env.VITE_API_BASE_URL : "http://localhost:8080";
 
 async function requestJson<T>(
 	baseUrl: string,
 	path: string,
 	options: RequestInit = {},
 ): Promise<T> {
-	const url = `${normalizeBaseUrl(baseUrl)}${path}`;
+	const url = `${baseUrl}${path}`;
 	const response = await fetch(url, {
 		...options,
 		headers: {
@@ -75,7 +71,7 @@ export type TaskInput = {
 };
 
 export async function getTasks(
-	baseUrl: string = DEFAULT_API_BASE_URL,
+	baseUrl: string = BACKEND_API_URL,
 	filters: {
 		title?: string;
 		content?: string;
@@ -105,7 +101,7 @@ export async function getTasks(
 }
 
 export async function getAvailableTags(
-	baseUrl: string = DEFAULT_API_BASE_URL,
+	baseUrl: string = BACKEND_API_URL,
 	page: number = 0,
 	size: number = 1000,
 ): Promise<string[]> {
@@ -113,12 +109,28 @@ export async function getAvailableTags(
 	params.set("page", String(page));
 	params.set("size", String(size));
 
-	const response = await requestJson<TagPage>(baseUrl, `/tags?${params.toString()}`);
-	return Array.isArray(response?.content) ? response.content : [];
+	const response = await requestJson<unknown>(baseUrl, `/tags?${params.toString()}`);
+	const rawTags = Array.isArray(response)
+		? response
+		: Array.isArray((response as { content?: unknown[] } | undefined)?.content)
+			? (response as { content: unknown[] }).content
+			: [];
+
+	return rawTags
+		.map((tag) => {
+			if (typeof tag === "string") {
+				return tag.trim();
+			}
+			if (tag && typeof tag === "object" && "name" in tag) {
+				return String((tag as { name?: string }).name ?? "").trim();
+			}
+			return "";
+		})
+		.filter(Boolean);
 }
 
 export async function getStatuses(
-	baseUrl: string = DEFAULT_API_BASE_URL,
+	baseUrl: string = BACKEND_API_URL,
 	page: number = 0,
 	size: number = 1000,
 ): Promise<string[]> {
@@ -131,7 +143,7 @@ export async function getStatuses(
 }
 
 export async function createStatus(
-	baseUrl: string = DEFAULT_API_BASE_URL,
+	baseUrl: string = BACKEND_API_URL,
 	status: string,
 ): Promise<string> {
 	const trimmedStatus = status.trim();
@@ -146,7 +158,7 @@ export async function createStatus(
 }
 
 export async function deleteStatus(
-	baseUrl: string = DEFAULT_API_BASE_URL,
+	baseUrl: string = BACKEND_API_URL,
 	status: string,
 ): Promise<void> {
 	const trimmedStatus = status.trim();
@@ -160,7 +172,7 @@ export async function deleteStatus(
 }
 
 export async function createTask(
-	baseUrl: string = DEFAULT_API_BASE_URL,
+	baseUrl: string = BACKEND_API_URL,
 	task: TaskInput,
 ): Promise<Task> {
 	return requestJson<Task>(baseUrl, "/tasks/create", {
@@ -170,7 +182,7 @@ export async function createTask(
 }
 
 export async function updateTask(
-	baseUrl: string = DEFAULT_API_BASE_URL,
+	baseUrl: string = BACKEND_API_URL,
 	id: string,
 	task: TaskInput,
 ): Promise<Task> {

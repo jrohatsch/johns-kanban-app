@@ -2,6 +2,8 @@ package com.github.jrohatsch.kanban.controller;
 
 import java.util.List;
 import java.util.Objects;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -23,6 +25,8 @@ import com.github.jrohatsch.kanban.service.TaskService;
 @Controller
 @RequestMapping("tasks")
 public class Tasks {
+    private static final Logger logger = LoggerFactory.getLogger(Tasks.class);
+
     @Autowired
     TaskService taskService;
 
@@ -44,7 +48,9 @@ public class Tasks {
 
     @PostMapping("/create")
     public @ResponseBody Task createTask(@RequestBody TaskWithoutId task) {
-        return taskService.createTask(task);
+        var createdTask = taskService.createTask(task);
+        logger.info("Creating task with id: {}", createdTask.getId());
+        return createdTask;
     }
 
     @PatchMapping("/{id}")
@@ -56,6 +62,7 @@ public class Tasks {
 
             // update every changed field besides id if needed
             if (!Objects.equals(updatedTask.title(), task.getTitle())) {
+                logger.info("");
                 task.setTitle(updatedTask.title());
             }
 

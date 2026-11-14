@@ -3,7 +3,7 @@
     import { page } from "$app/stores";
     import { marked } from "marked";
     import {
-        DEFAULT_API_BASE_URL,
+        BACKEND_API_URL,
         getAvailableTags,
         getStatuses,
         getTasks,
@@ -23,7 +23,7 @@
     let availableTags: string[] = [];
     let availableStatuses: string[] = [];
     let isLoading = true;
-    let serverUrl = DEFAULT_API_BASE_URL;
+    let serverUrl = BACKEND_API_URL;
 
     $: previewHtml = marked.parse(editorMarkdownContent || "") as string;
     $: filteredAvailableTags = availableTags.filter((tag) =>
