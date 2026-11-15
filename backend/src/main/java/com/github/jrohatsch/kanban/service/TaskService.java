@@ -6,6 +6,7 @@ import java.util.Set;
 
 import org.springframework.data.domain.Page;
 
+import com.github.jrohatsch.kanban.dto.StatusRename;
 import com.github.jrohatsch.kanban.dto.TaskWithoutId;
 import com.github.jrohatsch.kanban.entity.Tag;
 import com.github.jrohatsch.kanban.entity.Task;
@@ -27,6 +28,12 @@ public interface TaskService {
     public Page<String> getStatuses();
 
     public String createStatus(String status);
+
+    public void setStatusIndex(String status, int index);
+
+    public void reorderStatuses(List<String> orderedStatuses);
+
+    public List<String> renameStatuses(List<StatusRename> statusRenames);
 
     public void deleteStatus(String status);
 

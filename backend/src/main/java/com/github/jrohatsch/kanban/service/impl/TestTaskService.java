@@ -10,9 +10,10 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 
+import com.github.jrohatsch.kanban.dto.StatusRename;
+import com.github.jrohatsch.kanban.dto.TaskWithoutId;
 import com.github.jrohatsch.kanban.entity.Tag;
 import com.github.jrohatsch.kanban.entity.Task;
-import com.github.jrohatsch.kanban.dto.TaskWithoutId;
 import com.github.jrohatsch.kanban.service.TaskService;
 
 
@@ -87,6 +88,25 @@ public class TestTaskService implements TaskService {
 
         String normalizedStatus = status.trim();
         return normalizedStatus.isEmpty() ? "" : normalizedStatus;
+    }
+
+    @Override
+    public void setStatusIndex(String status, int index) {
+        // no-op in the in-memory test implementation
+    }
+
+    @Override
+    public void reorderStatuses(List<String> orderedStatuses) {
+        // no-op in the in-memory test implementation
+    }
+
+    @Override
+    public List<String> renameStatuses(List<StatusRename> statusRenames) {
+        return statusRenames == null ? List.of() : statusRenames.stream()
+                .filter(rename -> rename != null && rename.oldName() != null && rename.newName() != null)
+                .map(rename -> rename.newName().trim())
+                .filter(name -> !name.isEmpty())
+                .toList();
     }
 
     @Override

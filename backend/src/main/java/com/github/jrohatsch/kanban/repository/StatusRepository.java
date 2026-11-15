@@ -12,9 +12,15 @@ import com.github.jrohatsch.kanban.entity.Status;
 public interface StatusRepository extends JpaRepository<Status, String> {
     Optional<Status> findByName(String name);
 
+    Optional<Status> findByNameIgnoreCase(String name);
+
     boolean existsByName(String name);
 
-    List<Status> findAllByOrderByNameAsc();
+    boolean existsByNameIgnoreCase(String name);
+
+    List<Status> findAllByOrderByIndexAsc();
+
+    List<Status> findAllByOrderByIndexAscNameAsc();
 
     void deleteByName(String name);
 }

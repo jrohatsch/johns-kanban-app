@@ -291,8 +291,19 @@ button:hover {
   gap: 0.5rem;
 }
 
+.column-edit-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 .btn-column-remove {
   background: #f38ba8;
+  color: #11111b;
+}
+
+.btn-order-up,
+.btn-order-down {
+  background: #f9e79f;
   color: #11111b;
 }
 

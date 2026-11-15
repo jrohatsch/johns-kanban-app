@@ -12,11 +12,19 @@ public class Status {
     @Column(nullable = false, unique = true)
     private String name;
 
+    @Column(name = "status_order", nullable = false)
+    private int index;
+
     protected Status() {
     }
 
     public Status(String name) {
+        this(name, 0);
+    }
+
+    public Status(String name, int index) {
         this.name = name;
+        this.index = index;
     }
 
     public String getName() {
@@ -25,5 +33,13 @@ public class Status {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public int getIndex() {
+        return index;
+    }
+
+    public void setIndex(int index) {
+        this.index = index;
     }
 }

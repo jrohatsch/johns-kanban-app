@@ -10,6 +10,8 @@
         getStatuses,
         getTasks,
         normalizeStatus,
+        renameStatuses,
+        reorderStatuses,
         updateTask,
         type Task,
     } from "$lib/api";
@@ -268,6 +270,62 @@
         pendingUnsavedColumns.clear();
     }
 
+    async function persistStatusChanges() {
+        const draftEntries = Object.entries(renameDrafts)
+            .map(([key, value]) => [key, (value ?? "").trim()] as const)
+            .filter(([, draft]) => draft.length > 0);
+
+        if (draftEntries.length === 0 && pendingUnsavedColumns.size === 0) {
+            return;
+        }
+
+        const renamePayload: Array<{ oldName: string; newName: string }> = [];
+        const workingColumns: ColumnMap = {};
+        const createdNames = new Map<string, string>();
+
+        for (const [key, column] of Object.entries(columns)) {
+            workingColumns[key] = { ...column };
+        }
+
+        for (const [key, draft] of draftEntries) {
+            const currentColumn = workingColumns[key];
+            if (!currentColumn) {
+                continue;
+            }
+
+            if (pendingUnsavedColumns.has(key)) {
+                const createdStatus = await createStatus(serverUrl, draft);
+                const finalName = normalizeStatus(createdStatus).trim() || draft;
+                const renamedColumn = { ...currentColumn, id: finalName, name: finalName };
+
+                delete workingColumns[key];
+                workingColumns[finalName] = renamedColumn;
+                createdNames.set(key, finalName);
+                pendingUnsavedColumns.delete(key);
+                continue;
+            }
+
+            if (draft !== currentColumn.name) {
+                renamePayload.push({ oldName: key, newName: draft });
+                delete workingColumns[key];
+                workingColumns[draft] = { ...currentColumn, id: draft, name: draft };
+            }
+        }
+
+        if (renamePayload.length > 0) {
+            await renameStatuses(serverUrl, renamePayload);
+        }
+
+        columns = workingColumns;
+        renameDrafts = Object.fromEntries(
+            Object.entries(columns).map(([key, column]) => [key, column.name]),
+        );
+
+        await reorderStatuses(serverUrl, Object.keys(columns));
+        await loadStatuses();
+        await loadTasks();
+    }
+
     async function toggleColumnEditMode() {
         const nextValue = !columnEditMode;
 
@@ -281,15 +339,7 @@
                 await persistPendingColumnDeletions();
             }
 
-            const keys = Object.keys(renameDrafts);
-            for (const key of keys) {
-                const draft = (renameDrafts[key] ?? "").trim();
-                const currentName = columns[key]?.name ?? key;
-                if (draft && draft !== currentName) {
-                    await saveColumnRename(key);
-                }
-            }
-
+            await persistStatusChanges();
             discardUnsavedColumns();
             renameDrafts = {};
             editingColumn = null;
@@ -356,97 +406,85 @@
     async function saveColumnRename(columnId: string) {
         const draft = (renameDrafts[columnId] ?? "").trim();
         if (!draft) {
-            if (pendingUnsavedColumns.has(columnId)) {
-                const nextColumns: ColumnMap = {};
-
-                for (const [key, column] of Object.entries(columns)) {
-                    if (key !== columnId) {
-                        nextColumns[key] = column;
-                    }
-                }
-
-                columns = nextColumns;
-                pendingUnsavedColumns.delete(columnId);
-            }
-            cancelColumnRename();
             return;
         }
 
-        if (draft in columns && draft !== columnId) {
-            cancelColumnRename();
+        const currentName = columns[columnId]?.name ?? columnId;
+        if (draft === currentName) {
+            editingColumn = null;
             return;
         }
 
-        if (columnId !== draft) {
-            const renamedColumn = columns[columnId];
+        const hasDuplicate = Object.entries(columns).some(
+            ([key, column]) => key !== columnId && normalizeStatus(column.name) === draft,
+        );
 
-            if (pendingUnsavedColumns.has(columnId)) {
-                const createdStatus = await createStatus(serverUrl, draft);
-                const finalColumnName = normalizeStatus(createdStatus).trim() || draft;
+        if (hasDuplicate) {
+            return;
+        }
 
-                const nextColumns: ColumnMap = {};
-
-                for (const [key, column] of Object.entries(columns)) {
-                    if (key !== columnId) {
-                        nextColumns[key] = column;
-                    }
-                }
-
-                nextColumns[finalColumnName] = {
-                    ...renamedColumn,
-                    id: finalColumnName,
-                    name: finalColumnName,
-                    items: renamedColumn.items,
-                };
-
-                columns = nextColumns;
-                pendingUnsavedColumns.delete(columnId);
-                editingColumn = finalColumnName;
-                renameDrafts = {};
-                await loadTasks();
-                return;
-            }
-
-            const createdStatus = await createStatus(serverUrl, draft);
-            const finalColumnName = normalizeStatus(createdStatus).trim() || draft;
-
-            for (const task of renamedColumn.items) {
-                await updateTask(serverUrl, task.id, {
-                    ...buildTaskPayload(task),
-                    status: finalColumnName,
-                });
-            }
-
-            await deleteStatus(serverUrl, columnId);
+        try {
+            await renameStatuses(serverUrl, [{ oldName: columnId, newName: draft }]);
 
             const nextColumns: ColumnMap = {};
-
             for (const [key, column] of Object.entries(columns)) {
                 if (key === columnId) {
-                    nextColumns[finalColumnName] = {
+                    nextColumns[draft] = {
                         ...column,
-                        id: finalColumnName,
-                        name: finalColumnName,
+                        id: draft,
+                        name: draft,
                         items: column.items,
                     };
                     continue;
                 }
-
                 nextColumns[key] = column;
             }
 
             columns = nextColumns;
-            editingColumn = finalColumnName;
-            renameDrafts = {};
+            renameDrafts = Object.fromEntries(
+                Object.entries(columns).map(([key, column]) => [key, column.name]),
+            );
+            editingColumn = null;
+            await loadStatuses();
             await loadTasks();
+        } catch (error) {
+            console.error("Error renaming status:", error);
+        }
+    }
+
+    async function moveColumnIndex(columnId: string, direction: number) {
+        const orderedColumnIds = Object.keys(columns);
+        const currentIndex = orderedColumnIds.indexOf(columnId);
+        if (currentIndex === -1) {
             return;
         }
 
-        columns[columnId].name = draft;
-        columns = { ...columns };
-        editingColumn = null;
-        renameDrafts = {};
-        pendingUnsavedColumns.delete(columnId);
+        const nextIndex = currentIndex + direction;
+        if (nextIndex < 0 || nextIndex >= orderedColumnIds.length) {
+            return;
+        }
+
+        const reorderedColumnIds = [...orderedColumnIds];
+        const [movedColumnId] = reorderedColumnIds.splice(currentIndex, 1);
+        reorderedColumnIds.splice(nextIndex, 0, movedColumnId);
+
+        const nextColumns: ColumnMap = {};
+        const nextDrafts: Record<string, string> = {};
+        for (const id of reorderedColumnIds) {
+            nextColumns[id] = columns[id];
+            nextDrafts[id] = renameDrafts[id] ?? columns[id]?.name ?? id;
+        }
+
+        columns = nextColumns;
+        renameDrafts = nextDrafts;
+
+        try {
+            await reorderStatuses(serverUrl, reorderedColumnIds);
+            await loadStatuses();
+            await loadTasks();
+        } catch (error) {
+            console.error("Error reordering statuses:", error);
+        }
     }
 
     function handleDndConsider(columnId: string, event: CustomEvent) {
@@ -548,7 +586,30 @@
                             {/if}
 
                             {#if columnEditMode}
-                                <div class="column-actions">
+                                <div class="column-actions column-edit-actions">
+                                    <button
+                                        type="button"
+                                        class="btn-small btn-order-up"
+                                        on:click={() => moveColumnIndex(colKey, 1)}
+                                        aria-label={`Increase index for ${column.name}`}
+                                    >
+                                        ↑
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="btn-small btn-order-down"
+                                        on:click={() => moveColumnIndex(colKey, -1)}
+                                        aria-label={`Decrease index for ${column.name}`}
+                                    >
+                                        ↓
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="btn-small btn-save-column"
+                                        on:click={() => saveColumnRename(colKey)}
+                                    >
+                                        Save
+                                    </button>
                                     {#if column.items.length === 0}
                                         <button
                                             type="button"

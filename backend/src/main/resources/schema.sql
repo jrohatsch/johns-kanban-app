@@ -8,8 +8,12 @@ CREATE TABLE IF NOT EXISTS task (
 
 CREATE TABLE IF NOT EXISTS status (
     name VARCHAR(255) NOT NULL,
+    status_order INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (name)
 );
+
+ALTER TABLE IF EXISTS status ADD COLUMN IF NOT EXISTS status_order INTEGER;
+UPDATE status SET status_order = 0 WHERE status_order IS NULL;
 
 CREATE TABLE IF NOT EXISTS tag (
     id VARCHAR(255) NOT NULL,
@@ -26,14 +30,14 @@ CREATE TABLE IF NOT EXISTS task_tags (
     CONSTRAINT fk_task_tags_tag FOREIGN KEY (tag_id) REFERENCES tag(id)
 );
 
-INSERT INTO status (name)
-SELECT 'Backlog'
+INSERT INTO status (name, status_order)
+SELECT 'Backlog', 0
 WHERE NOT EXISTS (SELECT 1 FROM status WHERE name = 'Backlog');
 
-INSERT INTO status (name)
-SELECT 'InProgress'
+INSERT INTO status (name, status_order)
+SELECT 'InProgress', 1
 WHERE NOT EXISTS (SELECT 1 FROM status WHERE name = 'InProgress');
 
-INSERT INTO status (name)
-SELECT 'Done'
+INSERT INTO status (name, status_order)
+SELECT 'Done', 2
 WHERE NOT EXISTS (SELECT 1 FROM status WHERE name = 'Done');

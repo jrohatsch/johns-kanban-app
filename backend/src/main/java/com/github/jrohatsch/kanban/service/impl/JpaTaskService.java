@@ -1,6 +1,7 @@
 package com.github.jrohatsch.kanban.service.impl;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +19,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.github.jrohatsch.kanban.dto.StatusRename;
 import com.github.jrohatsch.kanban.dto.TaskWithoutId;
 import com.github.jrohatsch.kanban.entity.Status;
 import com.github.jrohatsch.kanban.entity.Tag;
@@ -32,6 +34,8 @@ import jakarta.persistence.criteria.Predicate;
 
 @Component
 public class JpaTaskService implements TaskService {
+    private static final List<String> DEFAULT_STATUS_NAMES = List.of("Backlog", "InProgress", "Done");
+
     @Autowired
     TaskRepository taskRepository;
 
@@ -40,6 +44,27 @@ public class JpaTaskService implements TaskService {
 
     @Autowired
     TagRepository tagRepository;
+
+    private String normalizeStatusName(String status) {
+        if (status == null) {
+            return "";
+        }
+
+        String normalizedStatus = status.trim();
+        if (normalizedStatus.startsWith("\"") && normalizedStatus.endsWith("\"")) {
+            normalizedStatus = normalizedStatus.substring(1, normalizedStatus.length() - 1).trim();
+        }
+
+        return normalizedStatus;
+    }
+
+    private void reindexStatuses(List<Status> statuses) {
+        for (int i = 0; i < statuses.size(); i++) {
+            Status statusEntity = statuses.get(i);
+            statusEntity.setIndex(i);
+            statusRepository.save(statusEntity);
+        }
+    }
 
     @Override
     public Task createTask(TaskWithoutId task) {
@@ -123,18 +148,18 @@ public class JpaTaskService implements TaskService {
 
     @Override
     public Page<String> getStatuses() {
-        List<String> statuses = statusRepository.findAllByOrderByNameAsc().stream()
+        List<String> statuses = statusRepository.findAllByOrderByIndexAscNameAsc().stream()
                 .map(Status::getName)
                 .toList();
 
         if (statuses.isEmpty()) {
-            List<String> defaultStatuses = List.of("Backlog", "InProgress", "Done");
-            for (String defaultStatus : defaultStatuses) {
+            for (int i = 0; i < DEFAULT_STATUS_NAMES.size(); i++) {
+                String defaultStatus = DEFAULT_STATUS_NAMES.get(i);
                 if (!statusRepository.existsByName(defaultStatus)) {
-                    statusRepository.save(new Status(defaultStatus));
+                    statusRepository.save(new Status(defaultStatus, i));
                 }
             }
-            statuses = statusRepository.findAllByOrderByNameAsc().stream()
+            statuses = statusRepository.findAllByOrderByIndexAscNameAsc().stream()
                     .map(Status::getName)
                     .toList();
         }
@@ -144,28 +169,139 @@ public class JpaTaskService implements TaskService {
 
     @Override
     public String createStatus(String status) {
-        if (status == null) {
-            return "";
-        }
-
-        String normalizedStatus = status.trim();
+        String normalizedStatus = normalizeStatusName(status);
         if (normalizedStatus.isEmpty()) {
             return "";
         }
 
-        if (normalizedStatus.startsWith("\"") && normalizedStatus.endsWith("\"")) {
-            normalizedStatus = normalizedStatus.substring(1, normalizedStatus.length() - 1).trim();
+        Optional<Status> existingStatus = statusRepository.findByNameIgnoreCase(normalizedStatus);
+        if (existingStatus.isPresent()) {
+            return existingStatus.get().getName();
         }
 
+        int nextIndex = statusRepository.findAllByOrderByIndexAscNameAsc().size();
+        return statusRepository.save(new Status(normalizedStatus, nextIndex)).getName();
+    }
+
+    @Override
+    @Transactional
+    public void setStatusIndex(String status, int index) {
+        String normalizedStatus = normalizeStatusName(status);
         if (normalizedStatus.isEmpty()) {
-            return "";
+            return;
         }
 
-        if (statusRepository.existsByName(normalizedStatus)) {
-            return normalizedStatus;
+        Status targetStatus = statusRepository.findByNameIgnoreCase(normalizedStatus).orElse(null);
+        if (targetStatus == null) {
+            return;
         }
 
-        return statusRepository.save(new Status(normalizedStatus)).getName();
+        List<Status> currentStatuses = statusRepository.findAllByOrderByIndexAscNameAsc();
+        List<Status> reorderedStatuses = new ArrayList<>();
+        for (Status currentStatus : currentStatuses) {
+            if (!currentStatus.getName().equalsIgnoreCase(normalizedStatus)) {
+                reorderedStatuses.add(currentStatus);
+            }
+        }
+
+        int safeIndex = Math.max(0, index);
+        safeIndex = Math.min(safeIndex, reorderedStatuses.size());
+        reorderedStatuses.add(safeIndex, targetStatus);
+        reindexStatuses(reorderedStatuses);
+    }
+
+    @Override
+    @Transactional
+    public void reorderStatuses(List<String> orderedStatuses) {
+        if (orderedStatuses == null || orderedStatuses.isEmpty()) {
+            return;
+        }
+
+        List<String> normalizedStatuses = orderedStatuses.stream()
+                .map(this::normalizeStatusName)
+                .filter(name -> !name.isEmpty())
+                .distinct()
+                .toList();
+
+        if (normalizedStatuses.isEmpty()) {
+            return;
+        }
+
+        List<Status> existingStatuses = statusRepository.findAllByOrderByIndexAscNameAsc();
+        Map<String, Status> statusByName = existingStatuses.stream()
+                .collect(Collectors.toMap(status -> status.getName(), Function.identity(), (first, second) -> first));
+
+        List<Status> reorderedStatuses = new ArrayList<>();
+        for (String orderedStatus : normalizedStatuses) {
+            Status statusEntity = statusByName.get(orderedStatus);
+            if (statusEntity != null) {
+                reorderedStatuses.add(statusEntity);
+                statusByName.remove(orderedStatus);
+            }
+        }
+
+        for (Status remainingStatus : statusByName.values()) {
+            reorderedStatuses.add(remainingStatus);
+        }
+
+        reindexStatuses(reorderedStatuses);
+    }
+
+    @Override
+    @Transactional
+    public List<String> renameStatuses(List<StatusRename> statusRenames) {
+        if (statusRenames == null || statusRenames.isEmpty()) {
+            return List.of();
+        }
+
+        Map<String, String> renameMap = new LinkedHashMap<>();
+        Set<String> seenTargetNames = new LinkedHashSet<>();
+        for (StatusRename statusRename : statusRenames) {
+            if (statusRename == null) {
+                continue;
+            }
+
+            String oldName = normalizeStatusName(statusRename.oldName());
+            String newName = normalizeStatusName(statusRename.newName());
+            if (oldName.isEmpty() || newName.isEmpty() || oldName.equalsIgnoreCase(newName)) {
+                continue;
+            }
+
+            if (!seenTargetNames.add(newName.toLowerCase())) {
+                continue;
+            }
+
+            renameMap.put(oldName, newName);
+        }
+
+        if (renameMap.isEmpty()) {
+            return List.of();
+        }
+
+        List<String> renamedStatuses = new ArrayList<>();
+        for (Map.Entry<String, String> renameEntry : renameMap.entrySet()) {
+            String oldName = renameEntry.getKey();
+            String newName = renameEntry.getValue();
+
+            Status statusToRename = statusRepository.findByNameIgnoreCase(oldName).orElse(null);
+            if (statusToRename == null) {
+                continue;
+            }
+
+            boolean nameAlreadyExists = statusRepository.findByNameIgnoreCase(newName)
+                    .filter(existingStatus -> !existingStatus.getName().equalsIgnoreCase(oldName))
+                    .isPresent();
+            if (nameAlreadyExists) {
+                continue;
+            }
+
+            taskRepository.updateStatusForTasks(oldName, newName);
+            statusRepository.delete(statusToRename);
+            statusRepository.save(new Status(newName, statusToRename.getIndex()));
+            renamedStatuses.add(newName);
+        }
+
+        return renamedStatuses;
     }
 
     @Override
@@ -175,19 +311,24 @@ public class JpaTaskService implements TaskService {
             return;
         }
 
-        String trimmedStatus = status.trim();
-        List<String> remainingStatuses = statusRepository.findAllByOrderByNameAsc().stream()
-                .map(Status::getName)
-                .filter(name -> !name.equalsIgnoreCase(trimmedStatus))
+        String trimmedStatus = normalizeStatusName(status);
+        Status statusToDelete = statusRepository.findByNameIgnoreCase(trimmedStatus).orElse(null);
+        if (statusToDelete == null) {
+            return;
+        }
+
+        List<Status> remainingStatuses = statusRepository.findAllByOrderByIndexAscNameAsc().stream()
+                .filter(existingStatus -> !existingStatus.getName().equalsIgnoreCase(trimmedStatus))
                 .toList();
 
-        String fallbackStatus = remainingStatuses.isEmpty() ? "Backlog" : remainingStatuses.get(0);
+        String fallbackStatus = remainingStatuses.isEmpty() ? "Backlog" : remainingStatuses.get(0).getName();
         if (trimmedStatus.equalsIgnoreCase("Backlog") && !remainingStatuses.isEmpty()) {
-            fallbackStatus = remainingStatuses.get(0);
+            fallbackStatus = remainingStatuses.get(0).getName();
         }
 
         taskRepository.updateStatusForTasks(trimmedStatus, fallbackStatus);
-        statusRepository.deleteByName(trimmedStatus);
+        statusRepository.delete(statusToDelete);
+        reindexStatuses(remainingStatuses);
     }
 
     @Override

@@ -171,6 +171,31 @@ export async function deleteStatus(
 	});
 }
 
+export type StatusRename = {
+	oldName: string;
+	newName: string;
+};
+
+export async function renameStatuses(
+	baseUrl: string = BACKEND_API_URL,
+	statusRenames: StatusRename[],
+): Promise<string[]> {
+	return requestJson<string[]>(baseUrl, "/status/rename", {
+		method: "PATCH",
+		body: JSON.stringify(statusRenames),
+	});
+}
+
+export async function reorderStatuses(
+	baseUrl: string = BACKEND_API_URL,
+	orderedStatuses: string[],
+): Promise<string[]> {
+	return requestJson<string[]>(baseUrl, "/status/order", {
+		method: "PATCH",
+		body: JSON.stringify(orderedStatuses),
+	});
+}
+
 export async function createTask(
 	baseUrl: string = BACKEND_API_URL,
 	task: TaskInput,
