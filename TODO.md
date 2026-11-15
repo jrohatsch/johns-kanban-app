@@ -1,3 +1,14 @@
+# Issues to fix before Go-Live
+
+* Add a User Management (maybe with Single Sign On integration?)#
+* Auto update elements when multiple users open the app
+* Design of Buttons should be concise
+* Move Edit View to top right corner with a Cog Wheel
+* Use appropriate Logging in the Java App to see what is going on
+* setup a light browser-only demo version of the app without a real database and without a java backend
+* Add functionality to see History of changes in a document
+* Add support for Attachments
+
 ## Hints for implementing SSE yourself
 
 Think of it as two separate pieces:
