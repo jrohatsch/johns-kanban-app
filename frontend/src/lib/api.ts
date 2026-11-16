@@ -142,6 +142,23 @@ export async function getStatuses(
 	return Array.isArray(response?.content) ? response.content : [];
 }
 
+export async function createTag(
+	baseUrl: string = BACKEND_API_URL,
+	tag: string,
+): Promise<string> {
+	const trimmedTag = tag.trim();
+	if (!trimmedTag) {
+		return "";
+	}
+
+	const created = await requestJson<{ name?: string }>(baseUrl, "/tags/create", {
+		method: "POST",
+		body: JSON.stringify({ name: trimmedTag }),
+	});
+
+	return created?.name?.trim() || trimmedTag;
+}
+
 export async function createStatus(
 	baseUrl: string = BACKEND_API_URL,
 	status: string,

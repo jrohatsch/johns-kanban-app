@@ -4,7 +4,6 @@
     import { marked } from "marked";
     import {
         BACKEND_API_URL,
-        getAvailableTags,
         getStatuses,
         getTasks,
         normalizeStatus,
@@ -14,25 +13,19 @@
     import "../../../app.css";
     import { goto } from "$app/navigation";
     import ModeToggle from "../../../components/ModeToggle.svelte";
+    import TagFilter from "../../../components/TagFilter.svelte";
 
     let task: Task | null = null;
     let editorMarkdownContent = "";
     let showPreview = true;
-    let tagDraft = "";
-    let tagSearch = "";
-    let availableTags: string[] = [];
     let availableStatuses: string[] = [];
     let isLoading = true;
     let serverUrl = BACKEND_API_URL;
 
     $: previewHtml = marked.parse(editorMarkdownContent || "") as string;
-    $: filteredAvailableTags = availableTags.filter((tag) =>
-        tag.toLowerCase().includes(tagSearch.toLowerCase()),
-    );
 
     onMount(async () => {
         await loadAvailableStatuses();
-        await loadAvailableTags();
         await loadTask();
     });
 
@@ -53,19 +46,6 @@
         } catch (error) {
             console.error("Error loading statuses:", error);
             availableStatuses = [];
-        }
-    }
-
-    async function loadAvailableTags() {
-        try {
-            const tags = await getAvailableTags(serverUrl, 0, 1000);
-            availableTags = tags
-                .map((tag) => tag.trim())
-                .filter(Boolean)
-                .sort((left, right) => left.localeCompare(right));
-        } catch (error) {
-            console.error("Error loading tags:", error);
-            availableTags = [];
         }
     }
 
@@ -94,52 +74,6 @@
         } finally {
             isLoading = false;
         }
-    }
-
-    function updateTaskState(nextTags: string[]) {
-        if (!task) return;
-        task = { ...task, tags: nextTags };
-    }
-
-    function toggleTaskTag(tag: string) {
-        if (!task) return;
-
-        const currentTags = task.tags ?? [];
-        const nextTags = currentTags.includes(tag)
-            ? currentTags.filter((item) => item !== tag)
-            : [...currentTags, tag];
-
-        updateTaskState(nextTags);
-    }
-
-    function addSelectedTaskTag() {
-        if (!task) return;
-
-        const parsedTags = tagDraft
-            .split(/[\s,]+/)
-            .map((tag) => tag.trim())
-            .filter(Boolean);
-
-        if (parsedTags.length === 0) {
-            return;
-        }
-
-        const nextTags = [...new Set([...(task.tags ?? []), ...parsedTags])];
-        updateTaskState(nextTags);
-        tagDraft = "";
-
-        for (const tag of parsedTags) {
-            if (!availableTags.includes(tag)) {
-                availableTags = [...availableTags, tag].sort((left, right) =>
-                    left.localeCompare(right),
-                );
-            }
-        }
-    }
-
-    function removeSelectedTaskTag(tagToRemove: string) {
-        if (!task) return;
-        updateTaskState((task.tags ?? []).filter((tag) => tag !== tagToRemove));
     }
 
     async function saveTaskEdits() {
@@ -263,80 +197,11 @@
                         </select>
                     </div>
 
-                    <div class="task-tag-panel-header">
-                        <span class="tags-label">Tags</span>
-                    </div>
-
-                    <input
-                        type="text"
-                        class="tag-search-input"
-                        bind:value={tagSearch}
-                        placeholder="Search tags"
-                        aria-label="Search tags"
+                    <TagFilter
+                        bind:serverUrl
+                        bind:selectedTags={task.tags}
+                        mode="task"
                     />
-
-                    {#if filteredAvailableTags.length > 0}
-                        <div class="tag-dropdown-list">
-                            {#each filteredAvailableTags as tag}
-                                <button
-                                    type="button"
-                                    class:selected={(task.tags ?? []).includes(tag)}
-                                    class="tag-dropdown-item"
-                                    on:click={() => toggleTaskTag(tag)}
-                                >
-                                    <span>{tag}</span>
-                                    {#if (task.tags ?? []).includes(tag)}
-                                        <span class="tag-check">✓</span>
-                                    {/if}
-                                </button>
-                            {/each}
-                        </div>
-                    {:else}
-                        <div class="empty-tag-state">No matching tags</div>
-                    {/if}
-
-                    <div class="task-tag-create-row">
-                        <input
-                            type="text"
-                            bind:value={tagDraft}
-                            placeholder="Create tag"
-                            aria-label="Create task tag"
-                            on:keydown={(event) => {
-                                if (event.key === "Enter") {
-                                    event.preventDefault();
-                                    addSelectedTaskTag();
-                                }
-                            }}
-                        />
-                        <button
-                            type="button"
-                            class="btn-small"
-                            on:click={addSelectedTaskTag}
-                        >
-                            Add
-                        </button>
-                    </div>
-
-                    <div class="selected-task-tags">
-                        {#if task.tags && task.tags.length > 0}
-                            {#each task.tags as tag}
-                                <span class="editor-tag">
-                                    {tag}
-                                    <button
-                                        type="button"
-                                        class="tag-remove-btn"
-                                        aria-label={`Remove tag ${tag}`}
-                                        on:click={() =>
-                                            removeSelectedTaskTag(tag)}
-                                    >
-                                        ×
-                                    </button>
-                                </span>
-                            {/each}
-                        {:else}
-                            <span class="empty-tag-state">No tags assigned</span>
-                        {/if}
-                    </div>
                 </aside>
 
                 <section class="task-detail-main">

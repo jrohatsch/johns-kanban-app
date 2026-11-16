@@ -2,6 +2,8 @@ package com.github.jrohatsch.kanban.controller;
 
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Controller;
@@ -21,6 +23,8 @@ import com.github.jrohatsch.kanban.service.TaskService;
 @Controller
 @RequestMapping("/api/status")
 public class Status {
+    private static final Logger logger = LoggerFactory.getLogger(Status.class);
+
     @Autowired
     TaskService taskService;
 
@@ -28,11 +32,13 @@ public class Status {
     public @ResponseBody Page<String> getStatuses(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
+        logger.info("GET /api/status requested: page={}, size={}", page, size);
         return taskService.getStatuses();
     }
 
     @PostMapping("/create")
     public @ResponseBody String createStatus(@RequestBody String status) {
+        logger.info("POST /api/status/create requested: status={}", status);
         String normalizedStatus = status == null ? "" : status.trim();
         if (normalizedStatus.length() >= 2
                 && normalizedStatus.startsWith("\"")
@@ -45,23 +51,27 @@ public class Status {
     @PatchMapping("/{status}/index")
     public @ResponseBody Page<String> setStatusIndex(@PathVariable String status,
             @RequestParam(defaultValue = "0") int index) {
+        logger.info("PATCH /api/status/{}/index requested: index={}", status, index);
         taskService.setStatusIndex(status, index);
         return taskService.getStatuses();
     }
 
     @PatchMapping("/order")
     public @ResponseBody Page<String> reorderStatuses(@RequestBody List<String> orderedStatuses) {
+        logger.info("PATCH /api/status/order requested: orderedStatuses={}", orderedStatuses);
         taskService.reorderStatuses(orderedStatuses);
         return taskService.getStatuses();
     }
 
     @PatchMapping("/rename")
     public @ResponseBody List<String> renameStatuses(@RequestBody List<StatusRename> statusRenames) {
+        logger.info("PATCH /api/status/rename requested: statusRenames={}", statusRenames);
         return taskService.renameStatuses(statusRenames);
     }
 
     @DeleteMapping("/{status}")
     public void deleteStatus(@PathVariable String status) {
+        logger.info("DELETE /api/status/{} requested", status);
         taskService.deleteStatus(status);
     }
 }

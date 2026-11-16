@@ -122,8 +122,8 @@ body {
 }
 
 .btn-small {
-  padding: 0.45rem 0.8rem;
-  font-size: 0.8rem;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.75rem;
 }
 
 .tag-chip-list,
@@ -161,9 +161,42 @@ body {
   justify-content: space-between;
   align-items: center;
   background: #1e1e2e;
-  padding: 0.75rem;
+  padding: 0.75rem 1rem;
   border-radius: 8px;
   border: 1px solid #313244;
+}
+
+.app-title {
+  margin: 0;
+  font-size: 1.3rem;
+  line-height: 1.2;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.header-edit-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  background: #313244;
+  color: #cdd6f4;
+  border: 1px solid #45475a;
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.header-edit-button.active {
+  background: #a6e3a1;
+  color: #11111b;
+  border-color: #a6e3a1;
 }
 
 .status {
@@ -217,14 +250,14 @@ textarea:focus {
 
 /* Buttons */
 button {
-  padding: 0.5rem 1.25rem;
+  padding: 0.45rem 0.8rem;
   background: #89b4fa;
   color: #11111b;
   border: none;
   border-radius: 6px;
   cursor: pointer;
   font-weight: bold;
-  font-size: 0.9rem;
+  font-size: 0.8rem;
   white-space: nowrap;
 }
 
@@ -267,7 +300,8 @@ button:hover {
 }
 
 .btn-create {
-  background: #a6e3a1;
+  background: #3b82f6;
+  color: #f8fafc;
 }
 
 .board-controls {
@@ -275,14 +309,14 @@ button:hover {
   flex-wrap: wrap;
   justify-content: flex-start;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.6rem;
   width: 100%;
-  padding: 0.25rem 0;
+  padding: 0.2rem 0;
 }
 
 .btn-column-add {
-  background: #a6e3a1;
-  color: #11111b;
+  background: #475569;
+  color: #f8fafc;
 }
 
 .column-actions {
@@ -297,14 +331,14 @@ button:hover {
 }
 
 .btn-column-remove {
-  background: #f38ba8;
-  color: #11111b;
+  background: #ef4444;
+  color: #fff;
 }
 
 .btn-order-up,
 .btn-order-down {
-  background: #f9e79f;
-  color: #11111b;
+  background: #64748b;
+  color: #f8fafc;
 }
 
 /* Kanban Board Architecture */
@@ -377,8 +411,8 @@ button:hover {
 }
 
 .btn-save-column {
-  background: #a6e3a1;
-  color: #11111b;
+  background: #2563eb;
+  color: #f8fafc;
 }
 
 .btn-cancel-column {
@@ -890,15 +924,15 @@ button:hover {
 }
 
 .preview-toggle {
-  background: #f38ba8;
-  color: #11111b;
+  background: #374151;
+  color: #f8fafc;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 999px;
   padding: 0.45rem 0.9rem;
   font-size: 0.8rem;
   font-weight: 700;
   line-height: 1.2;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .preview-toggle:hover {

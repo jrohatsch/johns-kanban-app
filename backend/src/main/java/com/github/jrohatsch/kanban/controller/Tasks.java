@@ -38,23 +38,28 @@ public class Tasks {
             @RequestParam(required = false) List<String> tags,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
+        logger.info("GET /api/tasks requested: title={}, content={}, status={}, tags={}, page={}, size={}",
+                title, content, status, tags, page, size);
         return taskService.getTasks(title, content, status, tags, page, size);
     }
 
     @GetMapping("/{id}")
     public @ResponseBody Task getTaskById(@PathVariable String id) {
+        logger.info("GET /api/tasks/{} requested", id);
         return taskService.getTaskById(id).orElse(null);
-    }   
+    }
 
     @PostMapping("/create")
     public @ResponseBody Task createTask(@RequestBody TaskWithoutId task) {
+        logger.info("POST /api/tasks/create requested: task={}", task);
         var createdTask = taskService.createTask(task);
-        logger.info("Creating task with id: {}", createdTask.getId());
+        logger.info("Created task with id: {}", createdTask.getId());
         return createdTask;
     }
 
     @PatchMapping("/{id}")
     public @ResponseBody Task updateTask(@PathVariable String id, @RequestBody TaskWithoutId updatedTask) {
+        logger.info("PATCH /api/tasks/{} requested: updatedTask={}", id, updatedTask);
         var optTask = taskService.getTaskById(id);
 
         if (optTask.isPresent()) {
@@ -62,31 +67,35 @@ public class Tasks {
 
             // update every changed field besides id if needed
             if (!Objects.equals(updatedTask.title(), task.getTitle())) {
-                logger.info("");
+                logger.info("Updating task {} title from '{}' to '{}'", id, task.getTitle(), updatedTask.title());
                 task.setTitle(updatedTask.title());
             }
 
             if (!Objects.equals(updatedTask.status(), task.getStatus())) {
+                logger.info("Updating task {} status from '{}' to '{}'", id, task.getStatus(), updatedTask.status());
                 task.setStatus(updatedTask.status());
             }
 
             if (!Objects.equals(updatedTask.tags(), task.getTags())) {
+                logger.info("Updating task {} tags from '{}' to '{}'", id, task.getTags(), updatedTask.tags());
                 task.setTags(taskService.resolveTags(updatedTask.tags()));
             }
 
             if (!Objects.equals(updatedTask.content(), task.getContent())) {
+                logger.info("Updating task {} content", id);
                 task.setContent(updatedTask.content());
             }
 
             return taskService.updateTask(task);
         } else {
-            // replace with proper error code 
+            logger.warn("PATCH /api/tasks/{} requested but task was not found", id);
             return null;
         }
     }
 
     @DeleteMapping("/{id}")
     public void deleteTask(@PathVariable String id) {
+        logger.info("DELETE /api/tasks/{} requested", id);
         taskService.deleteTaskById(id);
-    } 
+    }
 }

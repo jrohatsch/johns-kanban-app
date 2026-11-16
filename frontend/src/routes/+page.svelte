@@ -19,7 +19,6 @@
     import TagFilter from "../components/TagFilter.svelte";
     import TaskSearch from "../components/TaskSearch.svelte";
     import { goto } from "$app/navigation";
-    import ModeToggle from "../components/ModeToggle.svelte";
 
     type Column = { id: string; name: string; items: Task[] };
     type ColumnMap = Record<string, Column>;
@@ -526,7 +525,20 @@
 
 <main class="app">
     <header class="app-header">
-        <h1>John's Kanban Board</h1>
+        <h1 class="app-title">John's Kanban</h1>
+
+        <div class="header-actions">
+            <button
+                type="button"
+                class:active={columnEditMode}
+                class="header-edit-button"
+                aria-label={columnEditMode ? "Finish editing board" : "Edit board"}
+                title={columnEditMode ? "Finish editing board" : "Edit board"}
+                on:click={toggleColumnEditMode}
+            >
+                {columnEditMode ? "✓" : "⚙"}
+            </button>
+        </div>
     </header>
 
     <div class="board-layout">
@@ -539,12 +551,6 @@
                 >
                     Add new Task
                 </button>
-                <ModeToggle
-                    isActive={columnEditMode}
-                    activeLabel="Done"
-                    inactiveLabel="Edit"
-                    on:toggle={toggleColumnEditMode}
-                />
                 {#if columnEditMode}
                     <button
                         type="button"
