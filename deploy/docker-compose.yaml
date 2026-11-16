@@ -24,12 +24,22 @@ services:
       SPRING_DATASOURCE_PASSWORD: password
     depends_on:
       - database
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/v3/api-docs >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
 
   frontend:
     container_name: johns-kanban-frontend
     build:
       context: ../frontend
+      args:
+        VITE_API_BASE_URL: "/api"
+    environment:
+      BACKEND_PROXY_URL: http://backend:8080
     ports:
       - "4173:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy

@@ -23,7 +23,7 @@ import com.github.jrohatsch.kanban.entity.Task;
 import com.github.jrohatsch.kanban.service.TaskService;
 
 @Controller
-@RequestMapping("tasks")
+@RequestMapping("/api/tasks")
 public class Tasks {
     private static final Logger logger = LoggerFactory.getLogger(Tasks.class);
 

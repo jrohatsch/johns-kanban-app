@@ -15,7 +15,7 @@ import com.github.jrohatsch.kanban.entity.Tag;
 import com.github.jrohatsch.kanban.repository.TagRepository;
 
 @Controller
-@RequestMapping("tags")
+@RequestMapping("/api/tags")
 public class Tags {
     @Autowired
     TagRepository tagRepository;

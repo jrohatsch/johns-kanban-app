@@ -25,7 +25,7 @@ cp .env.example .env
 Example `.env` file:
 
 ```env
-VITE_API_BASE_URL=http://localhost:8080/api
+VITE_API_BASE_URL=/api
 ```
 
 ## Production build

@@ -19,7 +19,7 @@ import com.github.jrohatsch.kanban.dto.StatusRename;
 import com.github.jrohatsch.kanban.service.TaskService;
 
 @Controller
-@RequestMapping("status")
+@RequestMapping("/api/status")
 public class Status {
     @Autowired
     TaskService taskService;
