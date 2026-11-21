@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 
 import com.github.jrohatsch.kanban.entity.Tag;
 import com.github.jrohatsch.kanban.repository.TagRepository;
+import com.github.jrohatsch.kanban.service.SseBroadcastService;
 
 @Controller
 @RequestMapping("/api/tags")
@@ -23,6 +24,9 @@ public class Tags {
 
     @Autowired
     TagRepository tagRepository;
+
+    @Autowired
+    SseBroadcastService sseBroadcastService;
 
     @GetMapping("")
     public @ResponseBody List<Tag> getTags() {
@@ -42,6 +46,8 @@ public class Tags {
         Tag createdTag = tagRepository.findByName(normalizedName)
                 .orElseGet(() -> tagRepository.save(new Tag(UUID.randomUUID().toString(), normalizedName)));
         logger.info("Resolved tag: {}", createdTag);
+        sseBroadcastService.notifyBackendUpdated();
+
         return createdTag;
     }
 }

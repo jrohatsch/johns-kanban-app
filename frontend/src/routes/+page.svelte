@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onMount } from "svelte";
+    import { onDestroy, onMount } from "svelte";
     import { dndzone } from "svelte-dnd-action";
     import {
         BACKEND_API_URL,
@@ -10,6 +10,7 @@
         getStatuses,
         getTasks,
         normalizeStatus,
+        openTasksEventSource,
         renameStatuses,
         reorderStatuses,
         updateTask,
@@ -38,11 +39,22 @@
     }
 
     let columns: ColumnMap = {}
+    let tasksEventSource: EventSource | null = null;
 
     onMount(async () => {
         await loadAvailableTags();
         await loadStatuses();
         await loadTasks();
+
+        tasksEventSource = openTasksEventSource(serverUrl, () => {
+            void loadStatuses();
+            void loadTasks();
+            void loadAvailableTags();
+        });
+    });
+
+    onDestroy(() => {
+        tasksEventSource?.close();
     });
 
     function inferTitle(task: Task): string {
@@ -562,7 +574,11 @@
                 {/if}
             </aside>
 
-            <TagFilter bind:serverUrl bind:selectedTags />
+            <TagFilter
+                bind:serverUrl
+                bind:selectedTags
+                bind:availableTags
+            />
         </div>
 
         <div class="content-panel">

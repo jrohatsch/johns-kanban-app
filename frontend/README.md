@@ -1,4 +1,4 @@
-# IronMD client
+# Johns Kanban App - GUI
 
 This is a SvelteKit web application that communicates with a Spring Boot REST API.
 

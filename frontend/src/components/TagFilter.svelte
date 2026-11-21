@@ -5,9 +5,9 @@
     export let serverUrl: string;
     export let selectedTags: string[] = [];
     export let mode: "filter" | "task" = "filter";
+    export let availableTags: string[] = [];
 
     let tagInput = "";
-    let availableTags: string[] = [];
 
     $: normalizedTagInput = tagInput.trim();
     $: filteredTags = normalizedTagInput
@@ -111,13 +111,6 @@
                 <div class="tag-create-hint">
                     Tag not found. Create "{normalizedTagInput}".
                 </div>
-                <button
-                    type="button"
-                    class="btn-small tag-create-inline-button"
-                    on:click={() => void handleTagAction()}
-                >
-                    Create tag
-                </button>
             </div>
         {/if}
 

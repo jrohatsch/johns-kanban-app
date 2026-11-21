@@ -2,11 +2,13 @@ package com.github.jrohatsch.kanban.controller;
 
 import java.util.List;
 import java.util.Objects;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,10 +19,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.github.jrohatsch.kanban.dto.TaskWithoutId;
 import com.github.jrohatsch.kanban.entity.Task;
 import com.github.jrohatsch.kanban.service.TaskService;
+import com.github.jrohatsch.kanban.service.SseBroadcastService;
 
 @Controller
 @RequestMapping("/api/tasks")
@@ -29,6 +33,13 @@ public class Tasks {
 
     @Autowired
     TaskService taskService;
+
+    @Autowired
+    SseBroadcastService sseBroadcastService;
+
+    private void notifyTasksUpdated() {
+        sseBroadcastService.notifyBackendUpdated();
+    }
 
     @GetMapping("")
     public @ResponseBody Page<Task> getTasks(
@@ -54,6 +65,7 @@ public class Tasks {
         logger.info("POST /api/tasks/create requested: task={}", task);
         var createdTask = taskService.createTask(task);
         logger.info("Created task with id: {}", createdTask.getId());
+        notifyTasksUpdated();
         return createdTask;
     }
 
@@ -86,7 +98,9 @@ public class Tasks {
                 task.setContent(updatedTask.content());
             }
 
-            return taskService.updateTask(task);
+            taskService.updateTask(task);
+            notifyTasksUpdated();
+            return task;
         } else {
             logger.warn("PATCH /api/tasks/{} requested but task was not found", id);
             return null;
@@ -97,5 +111,12 @@ public class Tasks {
     public void deleteTask(@PathVariable String id) {
         logger.info("DELETE /api/tasks/{} requested", id);
         taskService.deleteTaskById(id);
+        notifyTasksUpdated();
+    }
+
+    @GetMapping(value = "stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @ResponseBody
+    public SseEmitter stream() {
+        return sseBroadcastService.subscribe();
     }
 }

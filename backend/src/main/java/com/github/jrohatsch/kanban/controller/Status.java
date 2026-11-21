@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 
 import com.github.jrohatsch.kanban.dto.StatusRename;
 import com.github.jrohatsch.kanban.service.TaskService;
+import com.github.jrohatsch.kanban.service.SseBroadcastService;
 
 @Controller
 @RequestMapping("/api/status")
@@ -27,6 +28,9 @@ public class Status {
 
     @Autowired
     TaskService taskService;
+
+    @Autowired
+    SseBroadcastService sseBroadcastService;
 
     @GetMapping("")
     public @ResponseBody Page<String> getStatuses(
@@ -45,7 +49,9 @@ public class Status {
                 && normalizedStatus.endsWith("\"")) {
             normalizedStatus = normalizedStatus.substring(1, normalizedStatus.length() - 1);
         }
-        return taskService.createStatus(normalizedStatus);
+        taskService.createStatus(normalizedStatus);
+        sseBroadcastService.notifyBackendUpdated();
+        return normalizedStatus;
     }
 
     @PatchMapping("/{status}/index")
@@ -53,6 +59,7 @@ public class Status {
             @RequestParam(defaultValue = "0") int index) {
         logger.info("PATCH /api/status/{}/index requested: index={}", status, index);
         taskService.setStatusIndex(status, index);
+        sseBroadcastService.notifyBackendUpdated();
         return taskService.getStatuses();
     }
 
@@ -60,18 +67,22 @@ public class Status {
     public @ResponseBody Page<String> reorderStatuses(@RequestBody List<String> orderedStatuses) {
         logger.info("PATCH /api/status/order requested: orderedStatuses={}", orderedStatuses);
         taskService.reorderStatuses(orderedStatuses);
+        sseBroadcastService.notifyBackendUpdated();
         return taskService.getStatuses();
     }
 
     @PatchMapping("/rename")
     public @ResponseBody List<String> renameStatuses(@RequestBody List<StatusRename> statusRenames) {
         logger.info("PATCH /api/status/rename requested: statusRenames={}", statusRenames);
-        return taskService.renameStatuses(statusRenames);
+        List<String> renamedStatuses = taskService.renameStatuses(statusRenames);
+        sseBroadcastService.notifyBackendUpdated();
+        return renamedStatuses;
     }
 
     @DeleteMapping("/{status}")
     public void deleteStatus(@PathVariable String status) {
         logger.info("DELETE /api/status/{} requested", status);
         taskService.deleteStatus(status);
+        sseBroadcastService.notifyBackendUpdated();
     }
 }

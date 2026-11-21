@@ -25,39 +25,39 @@ export type TagPage = {
 export const BACKEND_API_URL =
 	import.meta.env.VITE_API_BASE_URL !== undefined ? import.meta.env.VITE_API_BASE_URL : "http://localhost:8080/api";
 
-async function requestJson<T>(
-	baseUrl: string,
-	path: string,
-	options: RequestInit = {},
-): Promise<T> {
-	const url = `${baseUrl}${path}`;
-	const response = await fetch(url, {
-		...options,
-		headers: {
-			"Content-Type": "application/json",
-			Accept: "application/json",
-			...(options.headers ?? {}),
-		},
-	});
+	async function requestJson<T>(
+		baseUrl: string,
+		path: string,
+		options: RequestInit = {},
+	): Promise<T> {
+		const url = `${baseUrl}${path}`;
+		const response = await fetch(url, {
+			...options,
+			headers: {
+				"Content-Type": "application/json",
+				Accept: "application/json",
+				...(options.headers ?? {}),
+			},
+		});
 
-	if (!response.ok) {
-		const errorBody = await response.text();
-		throw new Error(
-			`Request failed for ${url}: ${response.status} ${response.statusText} ${errorBody}`,
-		);
-	}
+		if (!response.ok) {
+			const errorBody = await response.text();
+			throw new Error(
+				`Request failed for ${url}: ${response.status} ${response.statusText} ${errorBody}`,
+			);
+		}
 
-	const text = await response.text();
-	if (!text) {
-		return undefined as T;
-	}
+		const text = await response.text();
+		if (!text) {
+			return undefined as T;
+		}
 
-	try {
-		return JSON.parse(text) as T;
-	} catch {
-		return text as T;
+		try {
+			return JSON.parse(text) as T;
+		} catch {
+			return text as T;
+		}
 	}
-}
 
 export function normalizeStatus(status?: string): string {
 	return status === undefined ? "undefined" : status;
@@ -232,4 +232,21 @@ export async function updateTask(
 		method: "PATCH",
 		body: JSON.stringify(task),
 	});
+}
+
+export function openTasksEventSource(
+	baseUrl: string,
+	onTasksUpdated: () => void,
+): EventSource {
+	const eventSource = new EventSource(`${baseUrl}/tasks/stream`);
+
+	eventSource.addEventListener("tasks-updated", () => {
+		onTasksUpdated();
+	});
+
+	eventSource.onerror = () => {
+		console.warn("SSE connection to tasks stream disconnected; reconnecting automatically");
+	};
+
+	return eventSource;
 }

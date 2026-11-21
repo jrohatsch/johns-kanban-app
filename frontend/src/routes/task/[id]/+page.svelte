@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onMount } from "svelte";
-    import { page } from "$app/stores";
+    import { page } from "$app/state";
     import { marked } from "marked";
     import {
         BACKEND_API_URL,
@@ -50,7 +50,7 @@
     }
 
     async function loadTask() {
-        const taskId = $page.params.id;
+        const taskId = page.params.id;
         if (!taskId) {
             task = null;
             isLoading = false;
