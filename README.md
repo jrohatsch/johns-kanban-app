@@ -27,3 +27,26 @@ task_tags
 |-------|------|
 |abc|tag-1|
 |abc|tag-2|
+
+## Run commands
+
+**Database Only**
+
+```sh
+cd deploy
+docker-compose up database
+```
+
+**Backend**
+
+```sh
+cd backend
+./mvnw spring-boot:run
+```
+
+**Frontend**
+
+```sh
+cd frontend
+npm run dev
+```

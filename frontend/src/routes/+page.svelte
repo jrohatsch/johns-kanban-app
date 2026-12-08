@@ -540,6 +540,9 @@
         <h1 class="app-title">John's Kanban</h1>
 
         <div class="header-actions">
+            <a class="header-profile-link" href="/user" title="User profile">
+                Profile
+            </a>
             <button
                 type="button"
                 class:active={columnEditMode}

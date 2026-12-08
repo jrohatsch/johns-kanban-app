@@ -41,3 +41,12 @@ WHERE NOT EXISTS (SELECT 1 FROM status WHERE name = 'InProgress');
 INSERT INTO status (name, status_order)
 SELECT 'Done', 2
 WHERE NOT EXISTS (SELECT 1 FROM status WHERE name = 'Done');
+
+CREATE TABLE IF NOT EXISTS app_user (
+    id VARCHAR(255) NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    picture TEXT,
+    password_hash VARCHAR(255) NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE (name)
+);

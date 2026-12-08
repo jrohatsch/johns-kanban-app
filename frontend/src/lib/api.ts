@@ -1,3 +1,107 @@
+export type UserAccount = {
+	id: string;
+	name: string;
+	picture?: string;
+};
+
+export type UserInput = {
+	name?: string;
+	picture?: string;
+	password?: string;
+};
+
+export async function getUsers(baseUrl: string = BACKEND_API_URL): Promise<UserAccount[]> {
+	return requestJson<UserAccount[]>(baseUrl, "/users");
+}
+
+export async function createUser(
+	baseUrl: string = BACKEND_API_URL,
+	input: { name: string; picture?: string; password: string },
+): Promise<UserAccount> {
+	return requestJson<UserAccount>(baseUrl, "/users/create", {
+		method: "POST",
+		body: JSON.stringify(input),
+	});
+}
+
+export async function authenticateUser(
+	baseUrl: string = BACKEND_API_URL,
+	input: { name: string; password: string },
+): Promise<UserAccount> {
+	return requestJson<UserAccount>(baseUrl, "/users/authenticate", {
+		method: "POST",
+		body: JSON.stringify(input),
+	});
+}
+
+export async function updateUser(
+	baseUrl: string = BACKEND_API_URL,
+	id: string,
+	input: UserInput,
+): Promise<UserAccount> {
+	return requestJson<UserAccount>(baseUrl, `/users/${encodeURIComponent(id)}`, {
+		method: "PATCH",
+		body: JSON.stringify(input),
+	});
+}
+
+export async function deleteUser(
+	baseUrl: string = BACKEND_API_URL,
+	id: string,
+): Promise<void> {
+	await requestJson<void>(baseUrl, `/users/${encodeURIComponent(id)}`, {
+		method: "DELETE",
+	});
+}
+
+export async function uploadUserPicture(
+	baseUrl: string = BACKEND_API_URL,
+	id: string,
+	file: File,
+): Promise<UserAccount> {
+	const formData = new FormData();
+	formData.append("file", file);
+	const response = await fetch(`${baseUrl}/users/${encodeURIComponent(id)}/picture`, {
+		method: "POST",
+		body: formData,
+	});
+
+	if (!response.ok) {
+		const errorBody = await response.text();
+		throw new Error(
+			`Request failed: ${response.status} ${response.statusText} ${errorBody}`,
+		);
+	}
+
+	const text = await response.text();
+	if (!text) {
+		throw new Error("Empty response from server");
+	}
+	return JSON.parse(text) as UserAccount;
+}
+
+export async function deleteUserPicture(
+	baseUrl: string = BACKEND_API_URL,
+	id: string,
+): Promise<UserAccount> {
+	const response = await fetch(`${baseUrl}/users/${encodeURIComponent(id)}/picture`, {
+		method: "DELETE",
+	});
+
+	if (!response.ok) {
+		const errorBody = await response.text();
+		throw new Error(
+			`Request failed: ${response.status} ${response.statusText} ${errorBody}`,
+		);
+	}
+
+	const text = await response.text();
+	if (!text) {
+		throw new Error("Empty response from server");
+	}
+	return JSON.parse(text) as UserAccount;
+}
+
 export type Task = {
 	id: string;
 	title?: string;

@@ -1021,3 +1021,108 @@ button:hover {
   white-space: nowrap;
   /* Prevents an individual tag text from breaking across lines */
 }
+
+/* Authentication and user profile */
+.auth-page {
+  min-height: calc(100vh - 3rem);
+  display: grid;
+  place-items: center;
+}
+
+.auth-card {
+  width: min(420px, calc(100vw - 3rem));
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 2rem;
+  background: #1e1e2e;
+  border: 1px solid #313244;
+  border-radius: 12px;
+}
+
+.auth-card h1 {
+  margin: 0 0 0.25rem;
+}
+
+.auth-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  color: #bac2de;
+}
+
+.auth-card input {
+  width: 100%;
+}
+
+.auth-primary,
+.auth-secondary,
+.auth-danger {
+  min-height: 2.75rem;
+  border-radius: 8px;
+}
+
+.auth-primary {
+  background: #89b4fa;
+  color: #11111b;
+  border-color: #89b4fa;
+}
+
+.auth-secondary {
+  background: transparent;
+  color: #cdd6f4;
+}
+
+.auth-danger {
+  background: #313244;
+  color: #f38ba8;
+  border-color: #f38ba8;
+}
+
+.auth-error,
+.auth-success {
+  margin: 0;
+  padding: 0.65rem 0.75rem;
+  border-radius: 6px;
+}
+
+.auth-error {
+  color: #f38ba8;
+  background: rgba(243, 139, 168, 0.12);
+}
+
+.auth-success {
+  color: #a6e3a1;
+  background: rgba(166, 227, 161, 0.12);
+}
+
+.profile-card {
+  width: min(520px, calc(100vw - 3rem));
+}
+
+.profile-avatar {
+  width: 96px;
+  height: 96px;
+  align-self: center;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #45475a;
+}
+
+.profile-avatar-placeholder {
+  display: grid;
+  place-items: center;
+  background: #313244;
+  color: #cba6f7;
+  font-size: 2.25rem;
+}
+
+.header-profile-link {
+  margin-right: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #45475a;
+  border-radius: 999px;
+  color: #cdd6f4;
+  background: #313244;
+  text-decoration: none;
+}

@@ -25,7 +25,11 @@ export default defineConfig({
 			host: '127.0.0.1',
 			port: 5173
 		},
-		allowedHosts: ['localhost', '127.0.0.1', '0.0.0.0']
+		allowedHosts: ['localhost', '127.0.0.1', '0.0.0.0'],
+		proxy: {
+			'/api': 'http://localhost:8080',
+			'/uploads': 'http://localhost:8080'
+		},
 	},
 	optimizeDeps: {
 		include: []
