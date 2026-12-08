@@ -28,6 +28,18 @@ task_tags
 |abc|tag-1|
 |abc|tag-2|
 
+app_user
+|id|name|picture|password_hash|
+|--|----|-------|-------------|
+|user-1|Alice||hash-1|
+|user-2|Bob||hash-2|
+
+task_responsible_users
+|task_id|user_id|
+|-------|-------|
+|abc|user-1|
+|abc|user-2|
+
 ## Run commands
 
 **Database Only**

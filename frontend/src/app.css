@@ -1126,3 +1126,116 @@ button:hover {
   background: #313244;
   text-decoration: none;
 }
+
+.responsible-users-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.responsible-users-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.responsible-user-option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.45rem;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.responsible-user-option:hover {
+  background: #353535;
+}
+
+.responsible-user-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.responsible-user-placeholder {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #45475a;
+  color: #cdd6f4;
+  font-weight: 700;
+}
+
+.responsible-users-empty {
+  color: #aaa;
+  font-size: 0.85rem;
+}
+
+.responsible-user-search {
+  width: 100%;
+  box-sizing: border-box;
+  background: #111;
+  border: 1px solid #3c3c3c;
+  color: #fff;
+  border-radius: 4px;
+  padding: 0.55rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+/* Responsible users on Kanban cards */
+.card-responsible-users {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.card-responsible-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid #2d2d2d;
+  object-fit: cover;
+}
+
+.card-responsible-avatar-placeholder {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #45475a;
+  color: #cdd6f4;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* Responsible user filter chips */
+.responsible-user-chip {
+  align-items: center;
+}
+
+.responsible-filter-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.responsible-filter-avatar-placeholder {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #45475a;
+  color: #cdd6f4;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.responsible-filter-empty {
+  color: #aaa;
+  font-size: 0.85rem;
+}

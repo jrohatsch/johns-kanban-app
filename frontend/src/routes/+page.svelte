@@ -9,15 +9,18 @@
         getAvailableTags,
         getStatuses,
         getTasks,
+        getUsers,
         normalizeStatus,
         openTasksEventSource,
         renameStatuses,
         reorderStatuses,
         updateTask,
         type Task,
+        type UserAccount,
     } from "$lib/api";
     import "../app.css";
     import TagFilter from "../components/TagFilter.svelte";
+    import ResponsibleUserFilter from "../components/ResponsibleUserFilter.svelte";
     import TaskSearch from "../components/TaskSearch.svelte";
     import { goto } from "$app/navigation";
 
@@ -27,22 +30,29 @@
     let searchQuery = "";
     let selectedTags: string[] = [];
     let availableTags: string[] = [];
+    let availableUsers: UserAccount[] = [];
     let serverUrl = BACKEND_API_URL;
     let columnEditMode = false;
     let editingColumn: string | null = null;
     let renameDrafts: Record<string, string> = {};
     let pendingColumnDeletions = new Set<string>();
     let pendingUnsavedColumns = new Set<string>();
+    let selectedResponsibleUserIds: string[] = [];
 
     $: if (selectedTags !== undefined) {
         void loadTasks();
     }
 
-    let columns: ColumnMap = {}
+    $: if (selectedResponsibleUserIds !== undefined) {
+        void loadTasks();
+    }
+
+    let columns: ColumnMap = {};
     let tasksEventSource: EventSource | null = null;
 
     onMount(async () => {
         await loadAvailableTags();
+        await loadAvailableUsers();
         await loadStatuses();
         await loadTasks();
 
@@ -50,6 +60,7 @@
             void loadStatuses();
             void loadTasks();
             void loadAvailableTags();
+            void loadAvailableUsers();
         });
     });
 
@@ -77,6 +88,7 @@
             tags: task.tags ?? [],
             status: normalizeStatus(task.status),
             content: task.content ?? "",
+            responsibleUsers: task.responsibleUsers ?? [],
         };
     }
 
@@ -86,6 +98,7 @@
             tags: ["New"],
             status: columnName,
             content: "# New task\n\nAdd details here.",
+            responsibleUsers: [],
         };
 
         try {
@@ -107,6 +120,23 @@
             console.error("Error loading tags:", error);
             availableTags = [];
         }
+    }
+
+    async function loadAvailableUsers() {
+        try {
+            availableUsers = await getUsers(serverUrl);
+        } catch (error) {
+            console.error("Error loading users:", error);
+            availableUsers = [];
+        }
+    }
+
+    function getResponsibleUsers(task: Task): UserAccount[] {
+        const byId = new Map(availableUsers.map((user) => [user.id, user]));
+        return (task.responsibleUsers ?? [])
+            .slice(0, 3)
+            .map((id) => byId.get(id))
+            .filter((user): user is UserAccount => user !== undefined);
     }
 
     async function loadStatuses() {
@@ -147,31 +177,39 @@
     async function searchTasksByTerm(
         term: string,
         tags: string[],
+        responsibleUserIds: string[] = [],
     ): Promise<Task[]> {
         const trimmedTerm = term.trim();
         const normalizedTags = tags.map((tag) => tag.trim()).filter(Boolean);
+        const normalizedResponsibleUsers = responsibleUserIds
+            .map((id) => id.trim())
+            .filter(Boolean);
 
-        if (!trimmedTerm && normalizedTags.length === 0) {
+        if (!trimmedTerm && normalizedTags.length === 0 && normalizedResponsibleUsers.length === 0) {
             return getTasks(serverUrl, { size: 1000 });
         }
 
-        const tagFilter =
-            normalizedTags.length > 0 ? { tags: normalizedTags } : {};
+        const filters = {
+            ...(normalizedTags.length > 0 ? { tags: normalizedTags } : {}),
+            ...(normalizedResponsibleUsers.length > 0
+                ? { responsibleUsers: normalizedResponsibleUsers }
+                : {}),
+        };
 
         if (!trimmedTerm) {
-            return getTasks(serverUrl, { size: 1000, ...tagFilter });
+            return getTasks(serverUrl, { size: 1000, ...filters });
         }
 
         const [titleMatches, contentMatches] = await Promise.all([
             getTasks(serverUrl, {
                 title: trimmedTerm,
                 size: 1000,
-                ...tagFilter,
+                ...filters,
             }),
             getTasks(serverUrl, {
                 content: trimmedTerm,
                 size: 1000,
-                ...tagFilter,
+                ...filters,
             }),
         ]);
 
@@ -188,7 +226,7 @@
 
     async function loadTasks() {
         try {
-            const tasks = await searchTasksByTerm(searchQuery, selectedTags);
+            const tasks = await searchTasksByTerm(searchQuery, selectedTags, selectedResponsibleUserIds);
             distributeTasks(tasks);
         } catch (error) {
             console.error("Error loading tasks:", error);
@@ -306,8 +344,13 @@
 
             if (pendingUnsavedColumns.has(key)) {
                 const createdStatus = await createStatus(serverUrl, draft);
-                const finalName = normalizeStatus(createdStatus).trim() || draft;
-                const renamedColumn = { ...currentColumn, id: finalName, name: finalName };
+                const finalName =
+                    normalizeStatus(createdStatus).trim() || draft;
+                const renamedColumn = {
+                    ...currentColumn,
+                    id: finalName,
+                    name: finalName,
+                };
 
                 delete workingColumns[key];
                 workingColumns[finalName] = renamedColumn;
@@ -319,7 +362,11 @@
             if (draft !== currentColumn.name) {
                 renamePayload.push({ oldName: key, newName: draft });
                 delete workingColumns[key];
-                workingColumns[draft] = { ...currentColumn, id: draft, name: draft };
+                workingColumns[draft] = {
+                    ...currentColumn,
+                    id: draft,
+                    name: draft,
+                };
             }
         }
 
@@ -427,7 +474,8 @@
         }
 
         const hasDuplicate = Object.entries(columns).some(
-            ([key, column]) => key !== columnId && normalizeStatus(column.name) === draft,
+            ([key, column]) =>
+                key !== columnId && normalizeStatus(column.name) === draft,
         );
 
         if (hasDuplicate) {
@@ -435,7 +483,9 @@
         }
 
         try {
-            await renameStatuses(serverUrl, [{ oldName: columnId, newName: draft }]);
+            await renameStatuses(serverUrl, [
+                { oldName: columnId, newName: draft },
+            ]);
 
             const nextColumns: ColumnMap = {};
             for (const [key, column] of Object.entries(columns)) {
@@ -453,7 +503,10 @@
 
             columns = nextColumns;
             renameDrafts = Object.fromEntries(
-                Object.entries(columns).map(([key, column]) => [key, column.name]),
+                Object.entries(columns).map(([key, column]) => [
+                    key,
+                    column.name,
+                ]),
             );
             editingColumn = null;
             await loadStatuses();
@@ -547,7 +600,9 @@
                 type="button"
                 class:active={columnEditMode}
                 class="header-edit-button"
-                aria-label={columnEditMode ? "Finish editing board" : "Edit board"}
+                aria-label={columnEditMode
+                    ? "Finish editing board"
+                    : "Edit board"}
                 title={columnEditMode ? "Finish editing board" : "Edit board"}
                 on:click={toggleColumnEditMode}
             >
@@ -577,10 +632,11 @@
                 {/if}
             </aside>
 
-            <TagFilter
+            <TagFilter bind:serverUrl bind:selectedTags bind:availableTags />
+            <ResponsibleUserFilter
                 bind:serverUrl
-                bind:selectedTags
-                bind:availableTags
+                bind:selectedUserIds={selectedResponsibleUserIds}
+                bind:availableUsers
             />
         </div>
 
@@ -606,7 +662,9 @@
                             {:else}
                                 <h2>
                                     {column.name}
-                                    <span class="counter">{column.items.length}</span>
+                                    <span class="counter">
+                                        {column.items.length}
+                                    </span>
                                 </h2>
                             {/if}
 
@@ -614,32 +672,28 @@
                                 <div class="column-actions column-edit-actions">
                                     <button
                                         type="button"
-                                        class="btn-small btn-order-up"
-                                        on:click={() => moveColumnIndex(colKey, 1)}
-                                        aria-label={`Increase index for ${column.name}`}
-                                    >
-                                        ↑
-                                    </button>
-                                    <button
-                                        type="button"
                                         class="btn-small btn-order-down"
-                                        on:click={() => moveColumnIndex(colKey, -1)}
+                                        on:click={() =>
+                                            moveColumnIndex(colKey, -1)}
                                         aria-label={`Decrease index for ${column.name}`}
                                     >
-                                        ↓
+                                        ←
                                     </button>
                                     <button
                                         type="button"
-                                        class="btn-small btn-save-column"
-                                        on:click={() => saveColumnRename(colKey)}
+                                        class="btn-small btn-order-up"
+                                        on:click={() =>
+                                            moveColumnIndex(colKey, 1)}
+                                        aria-label={`Increase index for ${column.name}`}
                                     >
-                                        Save
+                                        →
                                     </button>
                                     {#if column.items.length === 0}
                                         <button
                                             type="button"
                                             class="btn-small btn-column-remove"
-                                            on:click={() => removeColumn(colKey)}
+                                            on:click={() =>
+                                                removeColumn(colKey)}
                                         >
                                             Remove
                                         </button>
@@ -669,9 +723,39 @@
                                     {#if item.tags && item.tags.length > 0}
                                         <div class="card-tags">
                                             {#each item.tags as tag}
-                                                <span class="tag-badge"
-                                                    >{tag}</span
-                                                >
+                                                <span class="tag-badge">
+                                                    {tag}
+                                                </span>
+                                            {/each}
+                                        </div>
+                                    {/if}
+
+                                    {#if getResponsibleUsers(item).length > 0}
+                                        <div
+                                            class="card-responsible-users"
+                                            aria-label="Responsible users"
+                                        >
+                                            {#each getResponsibleUsers(item) as user}
+                                                {#if user.picture}
+                                                    <img
+                                                        class="card-responsible-avatar"
+                                                        src={user.picture}
+                                                        alt={user.name}
+                                                        title={user.name}
+                                                    />
+                                                {:else}
+                                                    <span
+                                                        class="card-responsible-avatar card-responsible-avatar-placeholder"
+                                                        title={user.name}
+                                                        aria-label={user.name}
+                                                    >
+                                                        {user.name
+                                                            .trim()
+                                                            .charAt(0)
+                                                            .toUpperCase() ||
+                                                            "?"}
+                                                    </span>
+                                                {/if}
                                             {/each}
                                         </div>
                                     {/if}

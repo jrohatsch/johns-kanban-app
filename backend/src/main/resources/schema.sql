@@ -35,8 +35,8 @@ SELECT 'Backlog', 0
 WHERE NOT EXISTS (SELECT 1 FROM status WHERE name = 'Backlog');
 
 INSERT INTO status (name, status_order)
-SELECT 'InProgress', 1
-WHERE NOT EXISTS (SELECT 1 FROM status WHERE name = 'InProgress');
+SELECT 'In Progress', 1
+WHERE NOT EXISTS (SELECT 1 FROM status WHERE name = 'In Progress');
 
 INSERT INTO status (name, status_order)
 SELECT 'Done', 2
@@ -49,4 +49,11 @@ CREATE TABLE IF NOT EXISTS app_user (
     password_hash VARCHAR(255) NOT NULL,
     PRIMARY KEY (id),
     UNIQUE (name)
+);
+
+CREATE TABLE IF NOT EXISTS task_responsible_users (
+    task_id VARCHAR(255) NOT NULL,
+    user_id VARCHAR(255) NOT NULL,
+    PRIMARY KEY (task_id, user_id),
+    CONSTRAINT fk_task_responsible_users_task FOREIGN KEY (task_id) REFERENCES task(id)
 );

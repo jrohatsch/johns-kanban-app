@@ -548,6 +548,18 @@
             }
           },
           {
+            "name": "responsibleUsers",
+            "in": "query",
+            "required": false,
+            "description": "User IDs responsible for tasks. Multiple values are combined with AND semantics.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -716,6 +728,13 @@
           },
           "content": {
             "type": "string"
+          },
+          "responsibleUsers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
           }
         }
       },
@@ -733,6 +752,13 @@
           },
           "content": {
             "type": "string"
+          },
+          "responsibleUsers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
           },
           "tags": {
             "type": "array",

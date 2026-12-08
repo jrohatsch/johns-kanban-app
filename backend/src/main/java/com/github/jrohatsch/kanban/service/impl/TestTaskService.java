@@ -21,7 +21,7 @@ public class TestTaskService implements TaskService {
 
     @Override
     public Task createTask(TaskWithoutId task) {
-        return new Task(UUID.randomUUID().toString(), task.title(), resolveTags(task.tags()), task.status(), task.content());
+        return new Task(UUID.randomUUID().toString(), task.title(), resolveTags(task.tags()), task.status(), task.content(), task.responsibleUsers());
     }
 
     @Override
@@ -66,7 +66,7 @@ public class TestTaskService implements TaskService {
     }
 
     @Override
-    public Page<Task> getTasks(String title, String content, String status, List<String> tags, int page, int size) {
+    public Page<Task> getTasks(String title, String content, String status, List<String> tags, List<String> responsibleUsers, int page, int size) {
         return getTasks();
     }
 

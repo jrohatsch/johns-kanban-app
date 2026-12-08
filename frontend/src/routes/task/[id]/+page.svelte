@@ -6,9 +6,11 @@
         BACKEND_API_URL,
         getStatuses,
         getTasks,
+        getUsers,
         normalizeStatus,
         updateTask,
         type Task,
+        type UserAccount,
     } from "$lib/api";
     import "../../../app.css";
     import { goto } from "$app/navigation";
@@ -19,13 +21,23 @@
     let editorMarkdownContent = "";
     let showPreview = true;
     let availableStatuses: string[] = [];
+    let availableUsers: UserAccount[] = [];
+    let responsibleUserSearch = "";
     let isLoading = true;
     let serverUrl = BACKEND_API_URL;
 
     $: previewHtml = marked.parse(editorMarkdownContent || "") as string;
+    $: filteredResponsibleUsers = availableUsers
+        .filter((user) => user.name.toLocaleLowerCase().includes(responsibleUserSearch.trim().toLocaleLowerCase()))
+        .sort((left, right) => {
+            const leftSelected = task?.responsibleUsers?.includes(left.id) ? 1 : 0;
+            const rightSelected = task?.responsibleUsers?.includes(right.id) ? 1 : 0;
+            if (leftSelected !== rightSelected) return rightSelected - leftSelected;
+            return left.name.localeCompare(right.name);
+        });
 
     onMount(async () => {
-        await loadAvailableStatuses();
+        await Promise.all([loadAvailableStatuses(), loadAvailableUsers()]);
         await loadTask();
     });
 
@@ -49,6 +61,15 @@
         }
     }
 
+    async function loadAvailableUsers() {
+        try {
+            availableUsers = await getUsers(serverUrl);
+        } catch (error) {
+            console.error("Error loading users:", error);
+            availableUsers = [];
+        }
+    }
+
     async function loadTask() {
         const taskId = page.params.id;
         if (!taskId) {
@@ -65,7 +86,11 @@
                 return;
             }
 
-            task = { ...found, status: normalizeStatus(found.status) };
+            task = {
+                ...found,
+                status: normalizeStatus(found.status),
+                responsibleUsers: [...new Set(found.responsibleUsers ?? [])],
+            };
             editorMarkdownContent = task.content ?? "";
             showPreview = true;
         } catch (error) {
@@ -85,6 +110,7 @@
                 tags: task.tags ?? [],
                 status: normalizeStatus(task.status),
                 content: editorMarkdownContent,
+                responsibleUsers: task.responsibleUsers ?? [],
             });
 
             goto("/");
@@ -160,6 +186,12 @@
             showPreview = !showPreview;
         }
     }
+
+    $: filteredUsers = availableUsers
+        .filter((user) =>
+            user.name.toLowerCase().includes(responsibleUserSearch.toLowerCase()),
+        )
+        .sort((a, b) => a.name.localeCompare(b.name));
 </script>
 
 <svelte:head>
@@ -195,6 +227,44 @@
                                 {/each}
                             {/if}
                         </select>
+                    </div>
+
+                    <div class="responsible-users-panel">
+                        <span class="status-label">Responsible users</span>
+                        {#if availableUsers.length === 0}
+                            <span class="responsible-users-empty">No users available</span>
+                        {:else}
+                            <input
+                                type="search"
+                                class="responsible-user-search"
+                                bind:value={responsibleUserSearch}
+                                placeholder="Search users by name"
+                                aria-label="Search responsible users by name"
+                            />
+                            {#if filteredResponsibleUsers.length === 0}
+                                <span class="responsible-users-empty">No matching users</span>
+                            {:else}
+                                <div class="responsible-users-list">
+                                    {#each filteredResponsibleUsers as user}
+                                        <label class="responsible-user-option">
+                                            <input
+                                                type="checkbox"
+                                                bind:group={task.responsibleUsers}
+                                                value={user.id}
+                                            />
+                                            {#if user.picture}
+                                                <img src={user.picture} alt="" class="responsible-user-avatar" />
+                                            {:else}
+                                                <span class="responsible-user-avatar responsible-user-placeholder">
+                                                    {user.name.trim().charAt(0).toUpperCase() || "?"}
+                                                </span>
+                                            {/if}
+                                            <span>{user.name}</span>
+                                        </label>
+                                    {/each}
+                                </div>
+                            {/if}
+                        {/if}
                     </div>
 
                     <TagFilter

@@ -108,6 +108,7 @@ export type Task = {
 	tags?: string[];
 	status?: string;
 	content?: string;
+	responsibleUsers?: string[];
 };
 
 export type TaskPage = {
@@ -172,6 +173,7 @@ export type TaskInput = {
 	tags?: string[];
 	status?: string;
 	content?: string;
+	responsibleUsers?: string[];
 };
 
 export async function getTasks(
@@ -181,6 +183,7 @@ export async function getTasks(
 		content?: string;
 		status?: string;
 		tags?: string[];
+		responsibleUsers?: string[];
 		page?: number;
 		size?: number;
 	} = {},
@@ -195,6 +198,11 @@ export async function getTasks(
 	if (filters.tags && filters.tags.length > 0) {
 		for (const tag of filters.tags) {
 			if (tag.trim()) params.append("tags", tag.trim());
+		}
+	}
+	if (filters.responsibleUsers && filters.responsibleUsers.length > 0) {
+		for (const userId of filters.responsibleUsers) {
+			if (userId.trim()) params.append("responsibleUsers", userId.trim());
 		}
 	}
 	params.set("page", String(pageNumber));

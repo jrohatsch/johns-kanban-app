@@ -47,11 +47,12 @@ public class Tasks {
             @RequestParam(required = false) String content,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) List<String> tags,
+            @RequestParam(required = false) List<String> responsibleUsers,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        logger.info("GET /api/tasks requested: title={}, content={}, status={}, tags={}, page={}, size={}",
-                title, content, status, tags, page, size);
-        return taskService.getTasks(title, content, status, tags, page, size);
+        logger.info("GET /api/tasks requested: title={}, content={}, status={}, tags={}, responsibleUsers={}, page={}, size={}",
+                title, content, status, tags, responsibleUsers, page, size);
+        return taskService.getTasks(title, content, status, tags, responsibleUsers, page, size);
     }
 
     @GetMapping("/{id}")
@@ -96,6 +97,11 @@ public class Tasks {
             if (!Objects.equals(updatedTask.content(), task.getContent())) {
                 logger.info("Updating task {} content", id);
                 task.setContent(updatedTask.content());
+            }
+
+            if (!Objects.equals(updatedTask.responsibleUsers(), task.getResponsibleUsers())) {
+                logger.info("Updating task {} responsible users", id);
+                task.setResponsibleUsers(updatedTask.responsibleUsers());
             }
 
             taskService.updateTask(task);

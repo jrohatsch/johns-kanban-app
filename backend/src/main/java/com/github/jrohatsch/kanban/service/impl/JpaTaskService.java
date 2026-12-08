@@ -74,7 +74,7 @@ public class JpaTaskService implements TaskService {
             newID = UUID.randomUUID().toString();
         }
 
-        return taskRepository.save(new Task(newID, task.title(), resolveTags(task.tags()), task.status(), task.content()));
+        return taskRepository.save(new Task(newID, task.title(), resolveTags(task.tags()), task.status(), task.content(), task.responsibleUsers()));
     }
 
     @Override
@@ -93,7 +93,7 @@ public class JpaTaskService implements TaskService {
     }
 
     @Override
-    public Page<Task> getTasks(String title, String content, String status, List<String> tags, int page, int size) {
+    public Page<Task> getTasks(String title, String content, String status, List<String> tags, List<String> responsibleUsers, int page, int size) {
         Specification<Task> specification = (root, query, cb) -> {
             query.distinct(true);
             return cb.conjunction();
@@ -129,6 +129,22 @@ public class JpaTaskService implements TaskService {
                     return cb.conjunction();
                 }
                 return cb.and(tagPredicates.toArray(new Predicate[0]));
+            });
+        }
+
+        if (responsibleUsers != null && !responsibleUsers.isEmpty()) {
+            specification = specification.and((root, query, cb) -> {
+                query.distinct(true);
+                List<Predicate> userPredicates = new ArrayList<>();
+                for (String userId : responsibleUsers) {
+                    if (userId != null && !userId.isBlank()) {
+                        userPredicates.add(cb.isMember(userId.trim(), root.<java.util.Set<String>>get("responsibleUsers")));
+                    }
+                }
+                if (userPredicates.isEmpty()) {
+                    return cb.conjunction();
+                }
+                return cb.and(userPredicates.toArray(new Predicate[0]));
             });
         }
 
