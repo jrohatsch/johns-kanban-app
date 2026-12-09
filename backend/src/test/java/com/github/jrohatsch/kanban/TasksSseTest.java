@@ -89,6 +89,6 @@ class TasksSseTest {
 
         assertThat(emitters).containsExactly(healthyEmitter);
         verify(healthyEmitter).send(any(SseEmitter.SseEventBuilder.class));
-        verify(failedEmitter).completeWithError(any(IOException.class));
+        verify(failedEmitter).complete();
     }
 }

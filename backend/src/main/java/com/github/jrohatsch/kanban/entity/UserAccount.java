@@ -1,11 +1,12 @@
 package com.github.jrohatsch.kanban.entity;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 @Entity
 @Table(name = "app_user")
@@ -19,18 +20,22 @@ public class UserAccount {
     @Column(columnDefinition = "TEXT")
     private String picture;
 
+    @Transient
     @JsonIgnore
-    @Column(name = "password_hash", nullable = false)
-    private String passwordHash;
+    private String password;
 
     protected UserAccount() {
     }
 
-    public UserAccount(String id, String name, String picture, String passwordHash) {
+    public UserAccount(String id, String name, String picture) {
         this.id = id;
         this.name = name;
         this.picture = picture;
-        this.passwordHash = passwordHash;
+    }
+
+    public UserAccount(String id, String name, String picture, String passwordHash) {
+        this(id, name, picture);
+        this.password = passwordHash;
     }
 
     public String getId() {
@@ -57,11 +62,19 @@ public class UserAccount {
         this.picture = picture;
     }
 
+    public String getPassword() {
+        return password;
+    }
+
+    public void setPassword(String password) {
+        this.password = password;
+    }
+
     public String getPasswordHash() {
-        return passwordHash;
+        return password;
     }
 
     public void setPasswordHash(String passwordHash) {
-        this.passwordHash = passwordHash;
+        this.password = passwordHash;
     }
 }

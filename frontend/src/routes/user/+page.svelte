@@ -7,35 +7,32 @@
         updateUser,
         uploadUserPicture,
         deleteUserPicture,
+        getCurrentUser,
         type UserAccount,
     } from "$lib/api";
+    import { initializeAuth, keycloak, logout as keycloakLogout } from "$lib/auth";
     import "../../app.css";
 
     let user: UserAccount | null = null;
     let name = "";
     let picture = "";
-    let password = "";
-    let confirmPassword = "";
     let errorMessage = "";
     let successMessage = "";
     let uploading = false;
-    let previewUrl = "";
     let pictureInput: HTMLInputElement;
 
-    onMount(() => {
-        const savedUser = localStorage.getItem("kanban-user");
-        if (!savedUser) {
-            void goto("/login");
-            return;
-        }
-
+    onMount(async () => {
         try {
-            user = JSON.parse(savedUser) as UserAccount;
+            await initializeAuth();
+            if (!keycloak.authenticated) {
+                await goto("/login");
+                return;
+            }
+            user = await getCurrentUser(BACKEND_API_URL);
             name = user.name;
             picture = user.picture ?? "";
         } catch {
-            localStorage.removeItem("kanban-user");
-            void goto("/login");
+            await goto("/login");
         }
     });
 
@@ -45,22 +42,13 @@
         errorMessage = "";
         successMessage = "";
 
-        if (password && password !== confirmPassword) {
-            errorMessage = "Passwords do not match.";
-            return;
-        }
-
         try {
             const updated = await updateUser(BACKEND_API_URL, user.id, {
                 name: name.trim(),
                 picture: picture.trim(),
-                ...(password ? { password } : {}),
             });
 
             user = updated;
-            localStorage.setItem("kanban-user", JSON.stringify(updated));
-            password = "";
-            confirmPassword = "";
             successMessage = "Profile updated.";
         } catch (error) {
             errorMessage = error instanceof Error
@@ -70,8 +58,7 @@
     }
 
     async function logout() {
-        localStorage.removeItem("kanban-user");
-        await goto("/login");
+        await keycloakLogout();
     }
 
     async function removeAccount() {
@@ -102,7 +89,6 @@
             const updated = await uploadUserPicture(BACKEND_API_URL, user.id, files[0]);
             user = updated;
             picture = updated.picture ?? "";
-            localStorage.setItem("kanban-user", JSON.stringify(updated));
             successMessage = "Picture uploaded.";
         } catch {
             errorMessage = "Unable to upload picture.";
@@ -123,7 +109,6 @@
             const updated = await deleteUserPicture(BACKEND_API_URL, user.id);
             user = updated;
             picture = "";
-            localStorage.setItem("kanban-user", JSON.stringify(updated));
             successMessage = "Picture removed.";
         } catch {
             errorMessage = "Unable to remove picture.";
@@ -154,16 +139,6 @@
             <label>
                 Name
                 <input bind:value={name} autocomplete="username" required />
-            </label>
-
-            <label>
-                New password
-                <input bind:value={password} type="password" autocomplete="new-password" />
-            </label>
-
-            <label>
-                Confirm password
-                <input bind:value={confirmPassword} type="password" autocomplete="new-password" />
             </label>
 
             <label>

@@ -46,7 +46,6 @@ CREATE TABLE IF NOT EXISTS app_user (
     id VARCHAR(255) NOT NULL,
     name VARCHAR(255) NOT NULL,
     picture TEXT,
-    password_hash VARCHAR(255) NOT NULL,
     PRIMARY KEY (id),
     UNIQUE (name)
 );

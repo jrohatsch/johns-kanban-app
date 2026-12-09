@@ -23,6 +23,7 @@
     import ResponsibleUserFilter from "../components/ResponsibleUserFilter.svelte";
     import TaskSearch from "../components/TaskSearch.svelte";
     import { goto } from "$app/navigation";
+    import { initializeAuth, keycloak } from "$lib/auth";
 
     type Column = { id: string; name: string; items: Task[] };
     type ColumnMap = Record<string, Column>;
@@ -51,6 +52,11 @@
     let tasksEventSource: EventSource | null = null;
 
     onMount(async () => {
+        await initializeAuth();
+        if (!keycloak.authenticated) {
+            await goto("/login");
+            return;
+        }
         await loadAvailableTags();
         await loadAvailableUsers();
         await loadStatuses();

@@ -38,7 +38,11 @@ public class SseBroadcastService {
             } catch (IOException | IllegalStateException e) {
                 logger.warn("SSE emitter failed: {}", e.getMessage());
                 emitters.remove(emitter);
-                emitter.completeWithError(e);
+                try {
+                    emitter.complete();
+                } catch (IllegalStateException ignored) {
+                    // The response may already have failed; it must not affect the mutation.
+                }
             }
         }
     }

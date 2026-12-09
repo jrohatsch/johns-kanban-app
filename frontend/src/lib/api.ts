@@ -1,3 +1,5 @@
+import { getAccessToken } from "$lib/auth";
+
 export type UserAccount = {
 	id: string;
 	name: string;
@@ -7,31 +9,14 @@ export type UserAccount = {
 export type UserInput = {
 	name?: string;
 	picture?: string;
-	password?: string;
 };
 
 export async function getUsers(baseUrl: string = BACKEND_API_URL): Promise<UserAccount[]> {
 	return requestJson<UserAccount[]>(baseUrl, "/users");
 }
 
-export async function createUser(
-	baseUrl: string = BACKEND_API_URL,
-	input: { name: string; picture?: string; password: string },
-): Promise<UserAccount> {
-	return requestJson<UserAccount>(baseUrl, "/users/create", {
-		method: "POST",
-		body: JSON.stringify(input),
-	});
-}
-
-export async function authenticateUser(
-	baseUrl: string = BACKEND_API_URL,
-	input: { name: string; password: string },
-): Promise<UserAccount> {
-	return requestJson<UserAccount>(baseUrl, "/users/authenticate", {
-		method: "POST",
-		body: JSON.stringify(input),
-	});
+export async function getCurrentUser(baseUrl: string = BACKEND_API_URL): Promise<UserAccount> {
+	return requestJson<UserAccount>(baseUrl, "/users/me");
 }
 
 export async function updateUser(
@@ -61,9 +46,11 @@ export async function uploadUserPicture(
 ): Promise<UserAccount> {
 	const formData = new FormData();
 	formData.append("file", file);
+	const accessToken = await getAccessToken();
 	const response = await fetch(`${baseUrl}/users/${encodeURIComponent(id)}/picture`, {
 		method: "POST",
 		body: formData,
+		headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
 	});
 
 	if (!response.ok) {
@@ -84,8 +71,10 @@ export async function deleteUserPicture(
 	baseUrl: string = BACKEND_API_URL,
 	id: string,
 ): Promise<UserAccount> {
+	const accessToken = await getAccessToken();
 	const response = await fetch(`${baseUrl}/users/${encodeURIComponent(id)}/picture`, {
 		method: "DELETE",
+		headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
 	});
 
 	if (!response.ok) {
@@ -136,11 +125,13 @@ export const BACKEND_API_URL =
 		options: RequestInit = {},
 	): Promise<T> {
 		const url = `${baseUrl}${path}`;
+		const accessToken = await getAccessToken();
 		const response = await fetch(url, {
 			...options,
 			headers: {
 				"Content-Type": "application/json",
 				Accept: "application/json",
+				...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
 				...(options.headers ?? {}),
 			},
 		});

@@ -1,18 +1,44 @@
-version: "3"
-
 services:
   database:
-    image: "postgres:latest"
+    image: postgres:18
     container_name: johns-kanban-database
     environment:
       POSTGRES_USER: username # The PostgreSQL user (useful to connect to the database)
       POSTGRES_PASSWORD: password # The PostgreSQL password (useful to connect to the database)
       POSTGRES_DB: default_database # The PostgreSQL default database (automatically created at first launch)
+      PGDATA: /var/lib/postgresql/18/docker
     volumes:
       - ./db-data/:/var/lib/postgresql
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
     restart: unless-stopped
     ports:
       - "5432:5432" # needed for dev setup (local access)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U username -d default_database"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    container_name: johns-kanban-keycloak
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8180
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://database:5432/keycloak
+      KC_DB_USERNAME: username
+      KC_DB_PASSWORD: password
+    volumes:
+      - ./keycloak/kanban-realm.json:/opt/keycloak/data/import/kanban-realm.json:ro
+    ports:
+      - "8180:8080"
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
 
   backend:
     container_name: johns-kanban-backend
@@ -22,8 +48,14 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://database:5432/default_database
       SPRING_DATASOURCE_USERNAME: username
       SPRING_DATASOURCE_PASSWORD: password
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/kanban/protocol/openid-connect/certs
+      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/kanban
+      KEYCLOAK_AUDIENCE: kanban-frontend
     depends_on:
-      - database
+      database:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8080/v3/api-docs >/dev/null 2>&1 || exit 1"]
       interval: 10s
@@ -36,6 +68,9 @@ services:
       context: ../frontend
       args:
         VITE_API_BASE_URL: "/api"
+        VITE_KEYCLOAK_URL: "http://localhost:8180"
+        VITE_KEYCLOAK_REALM: "kanban"
+        VITE_KEYCLOAK_CLIENT_ID: "kanban-frontend"
     environment:
       BACKEND_PROXY_URL: http://backend:8080
     ports:
