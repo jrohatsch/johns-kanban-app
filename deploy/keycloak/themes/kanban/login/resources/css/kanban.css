@@ -1,0 +1,140 @@
+/* John's Kanban overrides for the Keycloak login pages.
+ *
+ * Palette mirrors frontend/src/app.css (Catppuccin Mocha):
+ *   background  #11111b   surface   #1e1e2e   border    #313244
+ *   border-strong #45475a   text    #cdd6f4   muted     #a6adc8
+ *   accent      #89b4fa   red       #f38ba8   green     #a6e3a1
+ *
+ * This file is loaded after the parent theme's styles.css
+ * (see ../theme.properties), so equal-specificity rules here win.
+ */
+
+:root {
+    --pf-v5-global--FontFamily--sans-serif: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --keycloak-card-top-color: #89b4fa;
+    color-scheme: dark;
+}
+
+/* Page background: same flat dark background as the app (no PatternFly art). */
+body,
+.pf-v5-c-login,
+.pf-v5-c-login__container {
+    background-color: #11111b;
+    background-image: none;
+}
+
+body {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #cdd6f4;
+}
+
+/* Card: same surface, border and radius as .auth-card in the frontend. */
+.pf-v5-c-login__main {
+    background-color: #1e1e2e;
+    border: 1px solid #313244;
+    border-radius: 12px;
+    overflow: hidden;
+    color: #cdd6f4;
+}
+
+.pf-v5-c-login__main-header {
+    border-top: 4px solid #89b4fa;
+}
+
+.pf-v5-c-login__container {
+    grid-template-columns: min(34rem, calc(100vw - 2rem));
+}
+
+/* Realm name above the card ("John's Kanban" from the realm displayName). */
+#kc-header-wrapper {
+    color: #cdd6f4;
+    font-size: 1.3rem;
+    font-weight: 700;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+#kc-page-title {
+    color: #cdd6f4;
+}
+
+/* Labels and helper text. */
+.pf-v5-c-form__label,
+.pf-v5-c-form__group-label,
+.pf-v5-c-check__label {
+    color: #bac2de;
+}
+
+.pf-v5-c-form__helper-text,
+.pf-v5-c-helper-text__item,
+.pf-v5-c-form__helper-text .pf-v5-c-helper-text__item {
+    color: #a6adc8;
+}
+
+/* Inputs: same look as the app's text inputs. */
+.pf-v5-c-form-control {
+    background-color: #11111b;
+    border: 1px solid #45475a;
+    border-radius: 6px;
+    color: #cdd6f4;
+}
+
+.pf-v5-c-form-control:focus {
+    border-color: #89b4fa;
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(137, 180, 250, 0.25);
+}
+
+/* Primary button: same look as the app's buttons. */
+.pf-v5-c-button.pf-m-primary {
+    background-color: #89b4fa;
+    border-color: #89b4fa;
+    border-radius: 6px;
+    color: #11111b;
+    font-weight: 700;
+}
+
+.pf-v5-c-button.pf-m-primary:hover {
+    background-color: #89b4fa;
+    filter: brightness(1.1);
+}
+
+.pf-v5-c-button.pf-m-secondary {
+    background-color: transparent;
+    border-color: #45475a;
+    border-radius: 6px;
+    color: #cdd6f4;
+}
+
+.pf-v5-c-button.pf-m-link {
+    color: #89b4fa;
+}
+
+/* Links (forgot password, register, back-to-login, ...). */
+.pf-v5-c-login__main a,
+.pf-v5-c-login__main-footer-band a,
+#kc-registration a {
+    color: #89b4fa;
+}
+
+/* Registration footer strip at the bottom of the card. */
+.pf-v5-c-login__main-footer-band {
+    background-color: #1e1e2e;
+    border-top: 1px solid #313244;
+    color: #a6adc8;
+}
+
+/* Error / success alerts. */
+.pf-v5-c-alert {
+    border-radius: 6px;
+}
+
+.pf-v5-c-alert.pf-m-danger {
+    background-color: rgba(243, 139, 168, 0.12);
+    color: #f38ba8;
+}
+
+.pf-v5-c-alert.pf-m-success {
+    background-color: rgba(166, 227, 161, 0.12);
+    color: #a6e3a1;
+}

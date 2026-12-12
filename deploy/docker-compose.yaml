@@ -33,6 +33,8 @@ services:
       KC_DB_PASSWORD: password
     volumes:
       - ./keycloak/kanban-realm.json:/opt/keycloak/data/import/kanban-realm.json:ro
+      # Custom login theme (deploy/keycloak/themes/kanban) matching the frontend style.
+      - ./keycloak/themes:/opt/keycloak/themes:ro
     ports:
       - "8180:8080"
     restart: unless-stopped
@@ -51,6 +53,10 @@ services:
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/kanban/protocol/openid-connect/certs
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/kanban
       KEYCLOAK_AUDIENCE: kanban-frontend
+    volumes:
+      # Uploaded files (task attachments + profile pictures) live under /app/uploads
+      # in the container; persist them on the host across `docker compose down/up`.
+      - ./uploads-data:/app/uploads
     depends_on:
       database:
         condition: service_healthy

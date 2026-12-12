@@ -9,7 +9,9 @@
         getUsers,
         normalizeStatus,
         updateTask,
+        uploadTaskAttachment,
         type Task,
+        type TaskAttachment,
         type UserAccount,
     } from "$lib/api";
     import "../../../app.css";
@@ -25,6 +27,10 @@
     let responsibleUserSearch = "";
     let isLoading = true;
     let serverUrl = BACKEND_API_URL;
+    let attachmentInput: HTMLInputElement | null = null;
+    let uploadingAttachment = false;
+    let attachmentError = "";
+    let attachmentSuccess = "";
 
     $: previewHtml = marked.parse(editorMarkdownContent || "") as string;
     $: filteredResponsibleUsers = availableUsers
@@ -151,6 +157,71 @@
             textarea.selectionStart = cursorStart;
             textarea.selectionEnd = cursorEnd;
         });
+    }
+
+    function attachmentMarkdownLink(attachment: TaskAttachment): string {
+        // Escape characters that would break markdown link syntax.
+        const label = attachment.originalFilename
+            .replace(/\\/g, "\\\\")
+            .replace(/\[/g, "\\[")
+            .replace(/]/g, "\\]");
+        // downloadUrl is app-relative ("/api/tasks/..."); resolve it against
+        // the configured API base so the link also works when the frontend
+        // talks to the backend directly (dev setup without the nginx proxy).
+        const path = attachment.downloadUrl.startsWith("/api/")
+            ? attachment.downloadUrl.slice("/api".length)
+            : attachment.downloadUrl;
+        const url = `${serverUrl.replace(/\/$/, "")}${path}`;
+        return `[${label}](${url})`;
+    }
+
+    function insertTextAtCursor(text: string) {
+        const textarea = document.getElementById(
+            "markdown-editor",
+        ) as HTMLTextAreaElement | null;
+
+        if (!textarea) {
+            const separator =
+                editorMarkdownContent && !/\s$/.test(editorMarkdownContent) ? " " : "";
+            editorMarkdownContent = `${editorMarkdownContent}${separator}${text}`;
+            return;
+        }
+
+        const start = textarea.selectionStart ?? editorMarkdownContent.length;
+        const end = textarea.selectionEnd ?? start;
+        editorMarkdownContent =
+            editorMarkdownContent.slice(0, start) +
+            text +
+            editorMarkdownContent.slice(end);
+
+        requestAnimationFrame(() => {
+            textarea.focus();
+            const cursor = start + text.length;
+            textarea.selectionStart = cursor;
+            textarea.selectionEnd = cursor;
+        });
+    }
+
+    async function handleAttachmentFile(event: Event) {
+        const input = event.target as HTMLInputElement;
+        const file = input.files?.[0];
+        // Reset so selecting the same file again fires a new change event.
+        input.value = "";
+        if (!file || !task) return;
+
+        uploadingAttachment = true;
+        attachmentError = "";
+        attachmentSuccess = "";
+        try {
+            const attachment = await uploadTaskAttachment(serverUrl, task.id, file);
+            insertTextAtCursor(attachmentMarkdownLink(attachment));
+            attachmentSuccess = `Uploaded ${attachment.originalFilename} — link inserted into the document. Remember to save your changes.`;
+        } catch (error) {
+            console.error("Error uploading attachment:", error);
+            attachmentError = "Unable to upload attachment.";
+        } finally {
+            uploadingAttachment = false;
+        }
     }
 
     function execCmd(command: string) {
@@ -319,9 +390,31 @@
                                     type="button"
                                     on:click={() => execCmd("ordered-list")}>1. List</button
                                 >
+                                <button
+                                    type="button"
+                                    disabled={uploadingAttachment}
+                                    on:click={() => attachmentInput?.click()}
+                                    >{uploadingAttachment
+                                        ? "Uploading…"
+                                        : "Upload attachment"}</button
+                                >
+                                <input
+                                    type="file"
+                                    bind:this={attachmentInput}
+                                    class="attachment-input"
+                                    hidden
+                                    on:change={handleAttachmentFile}
+                                />
                             </div>
                         {/if}
                     </div>
+
+                    {#if attachmentError}
+                        <p class="auth-error">{attachmentError}</p>
+                    {/if}
+                    {#if attachmentSuccess}
+                        <p class="auth-success">{attachmentSuccess}</p>
+                    {/if}
 
                     <div class="editor-workspace">
                         <div class="editor-pane">

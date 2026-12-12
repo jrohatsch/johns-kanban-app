@@ -337,6 +337,45 @@ export async function updateTask(
 	});
 }
 
+export type TaskAttachment = {
+	id: string;
+	taskId: string;
+	originalFilename: string;
+	contentType?: string;
+	fileSize: number;
+	uploadedBy?: string;
+	createdAt: string;
+	downloadUrl: string;
+};
+
+export async function uploadTaskAttachment(
+	baseUrl: string = BACKEND_API_URL,
+	taskId: string,
+	file: File,
+): Promise<TaskAttachment> {
+	const formData = new FormData();
+	formData.append("file", file);
+	const accessToken = await getAccessToken();
+	const response = await fetch(`${baseUrl}/tasks/${encodeURIComponent(taskId)}/attachments`, {
+		method: "POST",
+		body: formData,
+		headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+	});
+
+	if (!response.ok) {
+		const errorBody = await response.text();
+		throw new Error(
+			`Request failed: ${response.status} ${response.statusText} ${errorBody}`,
+		);
+	}
+
+	const text = await response.text();
+	if (!text) {
+		throw new Error("Empty response from server");
+	}
+	return JSON.parse(text) as TaskAttachment;
+}
+
 export function openTasksEventSource(
 	baseUrl: string,
 	onTasksUpdated: () => void,

@@ -3,6 +3,7 @@ package com.github.jrohatsch.kanban.config;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -26,6 +27,12 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(authorize -> authorize
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/uploads/**", "/api/tasks/stream").permitAll()
+                // Attachment downloads are linked from task markdown as plain
+                // browser navigations, which carry no Authorization header.
+                // Attachment IDs are unguessable UUIDs, so the download URL
+                // itself acts as a capability link (like public /uploads/**);
+                // uploading, listing and deleting remain authenticated.
+                .requestMatchers(HttpMethod.GET, "/api/tasks/*/attachments/*").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll())
             .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> {}));

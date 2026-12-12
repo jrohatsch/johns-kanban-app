@@ -2,6 +2,7 @@
   "realm": "kanban",
   "enabled": true,
   "displayName": "John's Kanban",
+  "loginTheme": "kanban",
   "registrationAllowed": true,
   "resetPasswordAllowed": true,
   "rememberMe": true,

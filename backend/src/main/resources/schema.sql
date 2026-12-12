@@ -50,6 +50,20 @@ CREATE TABLE IF NOT EXISTS app_user (
     UNIQUE (name)
 );
 
+CREATE TABLE IF NOT EXISTS attachment (
+    id VARCHAR(255) NOT NULL,
+    task_id VARCHAR(255) NOT NULL,
+    original_filename VARCHAR(1024) NOT NULL,
+    content_type VARCHAR(255),
+    file_size BIGINT NOT NULL,
+    stored_filename VARCHAR(255) NOT NULL,
+    uploaded_by VARCHAR(255),
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE (stored_filename),
+    CONSTRAINT fk_attachment_task FOREIGN KEY (task_id) REFERENCES task(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS task_responsible_users (
     task_id VARCHAR(255) NOT NULL,
     user_id VARCHAR(255) NOT NULL,

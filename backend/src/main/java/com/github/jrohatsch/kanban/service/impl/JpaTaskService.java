@@ -27,6 +27,7 @@ import com.github.jrohatsch.kanban.entity.Task;
 import com.github.jrohatsch.kanban.repository.StatusRepository;
 import com.github.jrohatsch.kanban.repository.TagRepository;
 import com.github.jrohatsch.kanban.repository.TaskRepository;
+import com.github.jrohatsch.kanban.service.AttachmentService;
 import com.github.jrohatsch.kanban.service.TaskService;
 
 import jakarta.persistence.criteria.JoinType;
@@ -44,6 +45,9 @@ public class JpaTaskService implements TaskService {
 
     @Autowired
     TagRepository tagRepository;
+
+    @Autowired(required = false)
+    AttachmentService attachmentService;
 
     private String normalizeStatusName(String status) {
         if (status == null) {
@@ -89,6 +93,9 @@ public class JpaTaskService implements TaskService {
 
     @Override
     public void deleteTaskById(String id) {
+        if (attachmentService != null) {
+            attachmentService.deleteAllForTask(id);
+        }
         taskRepository.deleteById(id);
     }
 
