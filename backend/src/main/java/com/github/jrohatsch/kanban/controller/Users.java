@@ -60,13 +60,20 @@ public class Users {
             .map(existing -> {
                 if (name != null && !name.isBlank() && !name.equals(existing.getName())) {
                     existing.setName(name);
-                    return userRepository.save(existing);
+                    UserAccount saved = userRepository.save(existing);
+                    sseBroadcastService.notifyBackendUpdated();
+                    return saved;
                 }
                 return existing;
             })
             .orElseGet(() -> {
+                // First visit of a (possibly just registered) Keycloak user:
+                // provision the backend user row and notify connected clients
+                // so they pick the new user up in their user lists right away.
                 UserAccount created = new UserAccount(subject, name == null ? subject : name, null);
-                return userRepository.save(created);
+                UserAccount saved = userRepository.save(created);
+                sseBroadcastService.notifyBackendUpdated();
+                return saved;
             });
     }
 

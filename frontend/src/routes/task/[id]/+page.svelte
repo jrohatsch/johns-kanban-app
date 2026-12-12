@@ -4,6 +4,7 @@
     import { marked } from "marked";
     import {
         BACKEND_API_URL,
+        getCurrentUser,
         getStatuses,
         getTasks,
         getUsers,
@@ -68,6 +69,14 @@
     }
 
     async function loadAvailableUsers() {
+        // Provision newly registered Keycloak users first (GET /users/me
+        // creates the backend row on first call), otherwise they are
+        // missing from the responsible-user list until visiting /user.
+        try {
+            await getCurrentUser(serverUrl);
+        } catch (error) {
+            console.error("Error provisioning current user:", error);
+        }
         try {
             availableUsers = await getUsers(serverUrl);
         } catch (error) {

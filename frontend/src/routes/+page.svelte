@@ -7,6 +7,7 @@
         createTask,
         deleteStatus,
         getAvailableTags,
+        getCurrentUser,
         getStatuses,
         getTasks,
         getUsers,
@@ -57,6 +58,7 @@
             await goto("/login");
             return;
         }
+        await ensureCurrentUser();
         await loadAvailableTags();
         await loadAvailableUsers();
         await loadStatuses();
@@ -125,6 +127,18 @@
         } catch (error) {
             console.error("Error loading tags:", error);
             availableTags = [];
+        }
+    }
+
+    async function ensureCurrentUser() {
+        // GET /users/me provisions newly registered Keycloak users in the
+        // backend database on first call. Without this, a just-registered
+        // user only appears in responsible-user lists after visiting their
+        // profile page.
+        try {
+            await getCurrentUser(serverUrl);
+        } catch (error) {
+            console.error("Error provisioning current user:", error);
         }
     }
 
