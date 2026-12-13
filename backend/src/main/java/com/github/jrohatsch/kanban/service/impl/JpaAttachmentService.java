@@ -22,6 +22,7 @@ import com.github.jrohatsch.kanban.entity.Attachment;
 import com.github.jrohatsch.kanban.repository.AttachmentRepository;
 import com.github.jrohatsch.kanban.repository.TaskRepository;
 import com.github.jrohatsch.kanban.service.AttachmentService;
+import com.github.jrohatsch.kanban.service.TaskHistoryService;
 
 @Component
 public class JpaAttachmentService implements AttachmentService {
@@ -31,6 +32,9 @@ public class JpaAttachmentService implements AttachmentService {
 
     @Autowired
     TaskRepository taskRepository;
+
+    @Autowired(required = false)
+    TaskHistoryService taskHistoryService;
 
     @Value("${kanban.attachment-upload-dir:./uploads/attachments}")
     private String uploadDir;
@@ -76,7 +80,11 @@ public class JpaAttachmentService implements AttachmentService {
                 uploadedBy,
                 Instant.now());
         try {
-            return attachmentRepository.save(attachment);
+            Attachment saved = attachmentRepository.save(attachment);
+            if (taskHistoryService != null) {
+                taskHistoryService.recordAttachmentAdded(taskId, saved);
+            }
+            return saved;
         } catch (RuntimeException e) {
             try {
                 Files.deleteIfExists(target);
@@ -117,6 +125,9 @@ public class JpaAttachmentService implements AttachmentService {
         Attachment attachment = getForTask(taskId, attachmentId);
         deleteStoredFile(attachment);
         attachmentRepository.delete(attachment);
+        if (taskHistoryService != null) {
+            taskHistoryService.recordAttachmentDeleted(taskId, attachment);
+        }
     }
 
     @Override
@@ -127,6 +138,58 @@ public class JpaAttachmentService implements AttachmentService {
             deleteStoredFile(attachment);
         }
         attachmentRepository.deleteByTaskId(taskId);
+        if (taskHistoryService != null) {
+            for (Attachment attachment : attachments) {
+                taskHistoryService.recordAttachmentDeleted(taskId, attachment);
+            }
+        }
+    }
+
+    @Override
+    public void copyAllForTask(String sourceTaskId, String targetTaskId) {
+        List<Attachment> attachments = attachmentRepository.findByTaskIdOrderByCreatedAtAsc(sourceTaskId);
+        if (attachments == null) {
+            return;
+        }
+        Path dir = Paths.get(uploadDir).toAbsolutePath().normalize();
+        for (Attachment attachment : attachments) {
+            Path sourceFile = getStoredFile(attachment);
+            if (!Files.exists(sourceFile)) {
+                // Metadata without a file: nothing to copy, skip it rather
+                // than failing the whole task duplication.
+                continue;
+            }
+            String storedFilename = UUID.randomUUID() + sanitizeExtension(attachment.getOriginalFilename());
+            Path target = dir.resolve(storedFilename).normalize();
+            try {
+                Files.createDirectories(dir);
+                Files.copy(sourceFile, target);
+            } catch (IOException e) {
+                throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to copy attachment");
+            }
+            Attachment copy = new Attachment(
+                    UUID.randomUUID().toString(),
+                    targetTaskId,
+                    attachment.getOriginalFilename(),
+                    attachment.getContentType(),
+                    attachment.getFileSize(),
+                    storedFilename,
+                    attachment.getUploadedBy(),
+                    Instant.now());
+            try {
+                Attachment saved = attachmentRepository.save(copy);
+                if (taskHistoryService != null) {
+                    taskHistoryService.recordAttachmentAdded(targetTaskId, saved);
+                }
+            } catch (RuntimeException e) {
+                try {
+                    Files.deleteIfExists(target);
+                } catch (IOException ignored) {
+                    // best effort
+                }
+                throw e;
+            }
+        }
     }
 
     private void deleteStoredFile(Attachment attachment) {

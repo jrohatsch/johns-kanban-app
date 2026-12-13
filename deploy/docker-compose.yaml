@@ -26,17 +26,27 @@ services:
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
-      KC_HOSTNAME: http://localhost:8180
+      # Public Keycloak URL as seen by the browser (localhost for dev on this
+      # machine, the LAN IP/hostname when opening the app from a phone etc.).
+      # Set KEYCLOAK_PUBLIC_URL in deploy/.env; defaults to localhost.
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-https://localhost:8180}
+      # Serve HTTPS on 8443 (published as 8180) with the local cert from
+      # deploy/certs; HTTP stays enabled internally (e.g. backend JWK fetch
+      # via http://keycloak:8080) but is not published to the host.
+      KC_HTTP_ENABLED: "true"
+      KC_HTTPS_CERTIFICATE_FILE: /opt/keycloak/certs/server.crt
+      KC_HTTPS_CERTIFICATE_KEY_FILE: /opt/keycloak/certs/server.key
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://database:5432/keycloak
       KC_DB_USERNAME: username
       KC_DB_PASSWORD: password
     volumes:
+      - ./certs:/opt/keycloak/certs:ro
       - ./keycloak/kanban-realm.json:/opt/keycloak/data/import/kanban-realm.json:ro
       # Custom login theme (deploy/keycloak/themes/kanban) matching the frontend style.
       - ./keycloak/themes:/opt/keycloak/themes:ro
     ports:
-      - "8180:8080"
+      - "8180:8443"
     restart: unless-stopped
     depends_on:
       database:
@@ -51,7 +61,7 @@ services:
       SPRING_DATASOURCE_USERNAME: username
       SPRING_DATASOURCE_PASSWORD: password
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/kanban/protocol/openid-connect/certs
-      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/kanban
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:-https://localhost:8180}/realms/kanban
       KEYCLOAK_AUDIENCE: kanban-frontend
     volumes:
       # Uploaded files (task attachments + profile pictures) live under /app/uploads
@@ -74,13 +84,18 @@ services:
       context: ../frontend
       args:
         VITE_API_BASE_URL: "/api"
-        VITE_KEYCLOAK_URL: "http://localhost:8180"
+        VITE_KEYCLOAK_URL: ${KEYCLOAK_PUBLIC_URL:-https://localhost:8180}
         VITE_KEYCLOAK_REALM: "kanban"
         VITE_KEYCLOAK_CLIENT_ID: "kanban-frontend"
     environment:
       BACKEND_PROXY_URL: http://backend:8080
+    volumes:
+      - ./certs/server.crt:/etc/nginx/certs/server.crt:ro
+      - ./certs/server.key:/etc/nginx/certs/server.key:ro
     ports:
-      - "4173:80"
+      # HTTPS app port; 4174/plain HTTP only serves /ca.crt + redirects.
+      - "4173:443"
+      - "4174:80"
     depends_on:
       backend:
         condition: service_healthy

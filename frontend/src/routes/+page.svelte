@@ -3,9 +3,11 @@
     import { dndzone } from "svelte-dnd-action";
     import {
         BACKEND_API_URL,
+        copyTask,
         createStatus,
         createTask,
         deleteStatus,
+        deleteTask,
         getAvailableTags,
         getCurrentUser,
         getStatuses,
@@ -88,6 +90,33 @@
 
     function openTask(task: Task) {
         goto("/task/" + encodeURIComponent(task.id));
+    }
+
+    function openTaskFromCard(task: Task, event: KeyboardEvent) {
+        if (event.target !== event.currentTarget) return;
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            openTask(task);
+        }
+    }
+
+    async function handleCopyTask(task: Task) {
+        try {
+            await copyTask(serverUrl, task.id);
+            await loadTasks();
+        } catch (error) {
+            console.error("Error copying task:", error);
+        }
+    }
+
+    async function handleDeleteTask(task: Task) {
+        if (!window.confirm(`Delete "${inferTitle(task)}"? This cannot be undone.`)) return;
+        try {
+            await deleteTask(serverUrl, task.id);
+            await loadTasks();
+        } catch (error) {
+            console.error("Error deleting task:", error);
+        }
     }
 
     function buildTaskPayload(task: Task) {
@@ -733,10 +762,13 @@
                             on:finalize={handleFinalize(colKey)}
                         >
                             {#each column.items as item (item.id)}
-                                <button
+                                <div
                                     class="card"
-                                    type="button"
+                                    role="button"
+                                    tabindex="0"
+                                    title="Open task"
                                     on:click={() => openTask(item)}
+                                    on:keydown={(event) => openTaskFromCard(item, event)}
                                 >
                                     <h4>{inferTitle(item)}</h4>
 
@@ -779,7 +811,30 @@
                                             {/each}
                                         </div>
                                     {/if}
-                                </button>
+
+                                    <div class="card-actions">
+                                        <button
+                                            type="button"
+                                            class="card-action-btn"
+                                            title="Copy task (including attachments)"
+                                            aria-label={`Copy task ${inferTitle(item)}`}
+                                            on:pointerdown|stopPropagation
+                                            on:click|stopPropagation={() => void handleCopyTask(item)}
+                                        >
+                                            Copy
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="card-action-btn card-action-delete"
+                                            title="Delete task"
+                                            aria-label={`Delete task ${inferTitle(item)}`}
+                                            on:pointerdown|stopPropagation
+                                            on:click|stopPropagation={() => void handleDeleteTask(item)}
+                                        >
+                                            Delete
+                                        </button>
+                                    </div>
+                                </div>
                             {/each}
                         </div>
                     </div>

@@ -4,6 +4,8 @@
     import { marked } from "marked";
     import {
         BACKEND_API_URL,
+        copyTask,
+        deleteTask,
         getCurrentUser,
         getStatuses,
         getTasks,
@@ -18,6 +20,7 @@
     import "../../../app.css";
     import { goto } from "$app/navigation";
     import ModeToggle from "../../../components/ModeToggle.svelte";
+    import TaskHistory from "../../../components/TaskHistory.svelte";
     import TagFilter from "../../../components/TagFilter.svelte";
 
     let task: Task | null = null;
@@ -32,6 +35,9 @@
     let uploadingAttachment = false;
     let attachmentError = "";
     let attachmentSuccess = "";
+    let copyingTask = false;
+    let deletingTask = false;
+    let copyDeleteError = "";
 
     $: previewHtml = marked.parse(editorMarkdownContent || "") as string;
     $: filteredResponsibleUsers = availableUsers
@@ -132,6 +138,36 @@
 
         } catch (error) {
             console.error("Error saving task:", error);
+        }
+    }
+
+    async function copyCurrentTask() {
+        if (!task || copyingTask) return;
+        copyingTask = true;
+        copyDeleteError = "";
+        try {
+            // Copies the last saved version of the task (including attachments).
+            const copied = await copyTask(serverUrl, task.id);
+            await goto(`/task/${encodeURIComponent(copied.id)}`);
+        } catch (error) {
+            console.error("Error copying task:", error);
+            copyDeleteError = "Unable to copy the task.";
+            copyingTask = false;
+        }
+    }
+
+    async function deleteCurrentTask() {
+        if (!task || deletingTask) return;
+        if (!window.confirm(`Delete "${task.title?.trim() || "this task"}"? This cannot be undone.`)) return;
+        deletingTask = true;
+        copyDeleteError = "";
+        try {
+            await deleteTask(serverUrl, task.id);
+            await goto("/");
+        } catch (error) {
+            console.error("Error deleting task:", error);
+            copyDeleteError = "Unable to delete the task.";
+            deletingTask = false;
         }
     }
 
@@ -292,6 +328,8 @@
                 <span class="task-id-badge">{task.id}</span>
             </header>
 
+            <TaskHistory {serverUrl} taskId={task.id} users={availableUsers} />
+
             <div class="task-detail-grid">
                 <aside class="task-tag-panel">
                     <div class="status-panel">
@@ -442,7 +480,28 @@
                         </div>
                     </div>
 
+                    {#if copyDeleteError}
+                        <p class="auth-error">{copyDeleteError}</p>
+                    {/if}
+
                     <div class="task-page-actions">
+                        <button
+                            type="button"
+                            class="btn-delete"
+                            disabled={deletingTask || copyingTask}
+                            on:click={deleteCurrentTask}
+                        >
+                            {deletingTask ? "Deleting…" : "Delete task"}
+                        </button>
+                        <button
+                            type="button"
+                            class="btn-cancel"
+                            disabled={copyingTask || deletingTask}
+                            title="Duplicates the last saved version, including attachments"
+                            on:click={copyCurrentTask}
+                        >
+                            {copyingTask ? "Copying…" : "Copy task"}
+                        </button>
                         <a class="btn-cancel" href="/">Cancel</a>
                         <button class="btn-save" on:click={saveTaskEdits}>Save Changes</button>
                     </div>

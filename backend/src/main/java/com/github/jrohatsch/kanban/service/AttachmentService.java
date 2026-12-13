@@ -20,4 +20,7 @@ public interface AttachmentService {
     void delete(String taskId, String attachmentId);
 
     void deleteAllForTask(String taskId);
+
+    /** Copies every attachment file + metadata from one task to another (used when duplicating a task). */
+    void copyAllForTask(String sourceTaskId, String targetTaskId);
 }

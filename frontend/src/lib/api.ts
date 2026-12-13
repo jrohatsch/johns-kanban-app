@@ -337,6 +337,62 @@ export async function updateTask(
 	});
 }
 
+/** Duplicates a task on the backend (fields, tags, responsible users and attachments) under a new id. */
+export async function copyTask(
+	baseUrl: string = BACKEND_API_URL,
+	id: string,
+): Promise<Task> {
+	return requestJson<Task>(baseUrl, `/tasks/${encodeURIComponent(id)}/copy`, {
+		method: "POST",
+	});
+}
+
+export async function deleteTask(
+	baseUrl: string = BACKEND_API_URL,
+	id: string,
+): Promise<void> {
+	await requestJson<void>(baseUrl, `/tasks/${encodeURIComponent(id)}`, {
+		method: "DELETE",
+	});
+}
+
+export type TaskHistoryAction =
+	| "CREATED"
+	| "UPDATED"
+	| "DELETED"
+	| "ATTACHMENT_ADDED"
+	| "ATTACHMENT_DELETED";
+
+export type TaskFieldChange = {
+	field: string;
+	/** Previous value; null when the field was unset (e.g. on CREATED). */
+	oldValue: string | null;
+	/** New value; null when the field was unset (e.g. on DELETED). */
+	newValue: string | null;
+};
+
+export type TaskHistoryEntry = {
+	id: string;
+	taskId: string;
+	action: TaskHistoryAction;
+	/** Keycloak subject of the user who made the change; null for system changes. */
+	actor: string | null;
+	createdAt: string;
+	changes: TaskFieldChange[];
+};
+
+/** Change history of a task, newest entry first. Retained after the task is deleted. */
+export async function getTaskHistory(
+	baseUrl: string = BACKEND_API_URL,
+	taskId: string,
+): Promise<TaskHistoryEntry[]> {
+	const history = await requestJson<TaskHistoryEntry[]>(
+		baseUrl,
+		`/tasks/${encodeURIComponent(taskId)}/history`,
+	);
+	return Array.isArray(history) ? history : [];
+}
+
 export type TaskAttachment = {
 	id: string;
 	taskId: string;

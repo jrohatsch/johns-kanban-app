@@ -16,7 +16,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.github.jrohatsch.kanban.dto.StatusRename;
@@ -28,6 +30,7 @@ import com.github.jrohatsch.kanban.repository.StatusRepository;
 import com.github.jrohatsch.kanban.repository.TagRepository;
 import com.github.jrohatsch.kanban.repository.TaskRepository;
 import com.github.jrohatsch.kanban.service.AttachmentService;
+import com.github.jrohatsch.kanban.service.TaskHistoryService;
 import com.github.jrohatsch.kanban.service.TaskService;
 
 import jakarta.persistence.criteria.JoinType;
@@ -48,6 +51,9 @@ public class JpaTaskService implements TaskService {
 
     @Autowired(required = false)
     AttachmentService attachmentService;
+
+    @Autowired(required = false)
+    TaskHistoryService taskHistoryService;
 
     private String normalizeStatusName(String status) {
         if (status == null) {
@@ -71,6 +77,7 @@ public class JpaTaskService implements TaskService {
     }
 
     @Override
+    @Transactional
     public Task createTask(TaskWithoutId task) {
         String newID = UUID.randomUUID().toString();
 
@@ -78,7 +85,33 @@ public class JpaTaskService implements TaskService {
             newID = UUID.randomUUID().toString();
         }
 
-        return taskRepository.save(new Task(newID, task.title(), resolveTags(task.tags()), task.status(), task.content(), task.responsibleUsers()));
+        Task saved = taskRepository.save(new Task(newID, task.title(), resolveTags(task.tags()), task.status(), task.content(), task.responsibleUsers()));
+        if (taskHistoryService != null) {
+            taskHistoryService.recordCreated(saved);
+        }
+        return saved;
+    }
+
+    @Override
+    @Transactional
+    public Task copyTask(String id) {
+        Task source = taskRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found"));
+
+        String newID = UUID.randomUUID().toString();
+        while (taskRepository.findById(newID).isPresent()) {
+            newID = UUID.randomUUID().toString();
+        }
+
+        Task saved = taskRepository.save(new Task(newID, source.getTitle(), resolveTags(source.getTags()),
+                source.getStatus(), source.getContent(), source.getResponsibleUsers()));
+        if (taskHistoryService != null) {
+            taskHistoryService.recordCreated(saved);
+        }
+        if (attachmentService != null) {
+            attachmentService.copyAllForTask(id, saved.getId());
+        }
+        return saved;
     }
 
     @Override
@@ -87,16 +120,39 @@ public class JpaTaskService implements TaskService {
     }
 
     @Override
+    @Transactional
     public Task updateTask(Task task) {
-        return taskRepository.save(task);
+        // Snapshot the persisted state before merging: save() may overwrite
+        // the loaded instance with the new values, erasing the diff.
+        TaskHistoryService.TaskSnapshot before = null;
+        if (taskHistoryService != null) {
+            before = taskRepository.findById(task.getId())
+                    .map(taskHistoryService::snapshot)
+                    .orElse(null);
+        }
+        Task saved = taskRepository.save(task);
+        if (before != null) {
+            taskHistoryService.recordUpdated(before, saved);
+        }
+        return saved;
     }
 
     @Override
+    @Transactional
     public void deleteTaskById(String id) {
+        TaskHistoryService.TaskSnapshot before = null;
+        if (taskHistoryService != null) {
+            before = taskRepository.findById(id)
+                    .map(taskHistoryService::snapshot)
+                    .orElse(null);
+        }
         if (attachmentService != null) {
             attachmentService.deleteAllForTask(id);
         }
         taskRepository.deleteById(id);
+        if (before != null) {
+            taskHistoryService.recordDeleted(id, before);
+        }
     }
 
     @Override
@@ -318,6 +374,16 @@ public class JpaTaskService implements TaskService {
                 continue;
             }
 
+            // The bulk update below bypasses entities, so record the status
+            // change on every affected task explicitly, before it runs.
+            if (taskHistoryService != null) {
+                List<Task> affectedTasks = taskRepository.findByStatus(oldName);
+                if (affectedTasks != null) {
+                    for (Task affectedTask : affectedTasks) {
+                        taskHistoryService.recordFieldChange(affectedTask.getId(), "status", oldName, newName);
+                    }
+                }
+            }
             taskRepository.updateStatusForTasks(oldName, newName);
             statusRepository.delete(statusToRename);
             statusRepository.save(new Status(newName, statusToRename.getIndex()));
@@ -349,6 +415,14 @@ public class JpaTaskService implements TaskService {
             fallbackStatus = remainingStatuses.get(0).getName();
         }
 
+        if (taskHistoryService != null && !trimmedStatus.equals(fallbackStatus)) {
+            List<Task> affectedTasks = taskRepository.findByStatus(trimmedStatus);
+            if (affectedTasks != null) {
+                for (Task affectedTask : affectedTasks) {
+                    taskHistoryService.recordFieldChange(affectedTask.getId(), "status", trimmedStatus, fallbackStatus);
+                }
+            }
+        }
         taskRepository.updateStatusForTasks(trimmedStatus, fallbackStatus);
         statusRepository.delete(statusToDelete);
         reindexStatuses(remainingStatuses);

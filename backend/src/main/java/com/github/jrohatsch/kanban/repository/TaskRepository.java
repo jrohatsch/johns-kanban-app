@@ -19,6 +19,8 @@ public interface TaskRepository extends JpaRepository<Task, String>, JpaSpecific
     @Query(value = "SELECT DISTINCT status FROM task WHERE status IS NOT NULL AND status <> ''", nativeQuery = true)
     public List<String> findAllDistinctStatuses();
 
+    List<Task> findByStatus(String status);
+
     @Modifying
     @Query(value = "UPDATE task SET status = :newStatus WHERE status = :oldStatus", nativeQuery = true)
     public void updateStatusForTasks(@Param("oldStatus") String oldStatus, @Param("newStatus") String newStatus);

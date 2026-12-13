@@ -70,3 +70,31 @@ CREATE TABLE IF NOT EXISTS task_responsible_users (
     PRIMARY KEY (task_id, user_id),
     CONSTRAINT fk_task_responsible_users_task FOREIGN KEY (task_id) REFERENCES task(id)
 );
+
+-- Change history of tasks (audit trail). Deliberately NO foreign key from
+-- task_history.task_id to task(id): the history of a deleted task must
+-- survive the task itself. One row per recorded change (creation, update,
+-- deletion, attachment add/remove); task_history_change holds the
+-- field-level diff (old_value/new_value, NULL = unset on that side).
+CREATE TABLE IF NOT EXISTS task_history (
+    id VARCHAR(255) NOT NULL,
+    task_id VARCHAR(255) NOT NULL,
+    action VARCHAR(255) NOT NULL,
+    actor VARCHAR(255),
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    PRIMARY KEY (id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_task_history_task_created
+    ON task_history (task_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS task_history_change (
+    task_history_id VARCHAR(255) NOT NULL,
+    change_index INTEGER NOT NULL,
+    field_name VARCHAR(255) NOT NULL,
+    old_value TEXT,
+    new_value TEXT,
+    PRIMARY KEY (task_history_id, change_index),
+    CONSTRAINT fk_task_history_change_history FOREIGN KEY (task_history_id)
+        REFERENCES task_history(id) ON DELETE CASCADE
+);

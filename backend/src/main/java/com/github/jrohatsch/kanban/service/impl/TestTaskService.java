@@ -9,6 +9,8 @@ import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.github.jrohatsch.kanban.dto.StatusRename;
 import com.github.jrohatsch.kanban.dto.TaskWithoutId;
@@ -22,6 +24,14 @@ public class TestTaskService implements TaskService {
     @Override
     public Task createTask(TaskWithoutId task) {
         return new Task(UUID.randomUUID().toString(), task.title(), resolveTags(task.tags()), task.status(), task.content(), task.responsibleUsers());
+    }
+
+    @Override
+    public Task copyTask(String id) {
+        Task source = getTaskById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found"));
+        return new Task(UUID.randomUUID().toString(), source.getTitle(), resolveTags(source.getTags()),
+                source.getStatus(), source.getContent(), source.getResponsibleUsers());
     }
 
     @Override

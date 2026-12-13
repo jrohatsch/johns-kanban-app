@@ -15,6 +15,9 @@ public interface TaskService {
 
     public Task createTask(TaskWithoutId task);
 
+    /** Duplicates a task (fields, tags, responsible users and attachments) under a new id. */
+    public Task copyTask(String id);
+
     public Optional<Task> getTaskById(String id);
 
     public Task updateTask(Task task);
