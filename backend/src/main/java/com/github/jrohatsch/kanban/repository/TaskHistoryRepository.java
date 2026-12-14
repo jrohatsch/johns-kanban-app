@@ -13,5 +13,4 @@ public interface TaskHistoryRepository extends JpaRepository<TaskHistoryEntry, S
     /** Newest change first. Works for deleted tasks too (no FK to task). */
     List<TaskHistoryEntry> findByTaskIdOrderByCreatedAtDesc(String taskId);
 
-    boolean existsByTaskId(String taskId);
 }
