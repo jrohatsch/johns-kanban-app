@@ -5,10 +5,12 @@
 # login. The CA cert is copied to frontend/static/ca.crt (served at
 # http://<host>:4174/ca.crt) so phones/browsers can install and trust it.
 #
-# Usage: deploy/generate-certs.sh [LAN_IP]   (default: 192.168.178.173)
+# Usage: deploy/generate-certs.sh [LAN_IP]   (default: auto-detected LAN
+# IP, falling back to 127.0.0.1 -- so a fresh setup needs no arguments)
 set -euo pipefail
 
-IP="${1:-192.168.178.173}"
+IP="${1:-$(hostname -I 2>/dev/null | awk '{print $1}')}"
+IP="${IP:-127.0.0.1}"
 DIR="$(cd "$(dirname "$0")" && pwd)/certs"
 mkdir -p "$DIR"
 
@@ -22,7 +24,7 @@ else
         -addext "keyUsage=critical,keyCertSign,cRLSign"
 
     cat > "$DIR/server.ext" <<EXT
-subjectAltName=IP:${IP},IP:127.0.0.1,DNS:localhost
+subjectAltName=IP:${IP},IP:127.0.0.1,DNS:localhost,DNS:kanban.local
 basicConstraints=CA:FALSE
 keyUsage=digitalSignature,keyEncipherment
 extendedKeyUsage=serverAuth

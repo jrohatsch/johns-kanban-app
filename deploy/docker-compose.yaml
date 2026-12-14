@@ -26,13 +26,16 @@ services:
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
-      # Public Keycloak URL as seen by the browser (localhost for dev on this
-      # machine, the LAN IP/hostname when opening the app from a phone etc.).
-      # Set KEYCLOAK_PUBLIC_URL in deploy/.env; defaults to localhost.
-      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-https://localhost:8180}
-      # Serve HTTPS on 8443 (published as 8180) with the local cert from
-      # deploy/certs; HTTP stays enabled internally (e.g. backend JWK fetch
-      # via http://keycloak:8080) but is not published to the host.
+      # No KC_HOSTNAME: Keycloak derives its public URL per-request from
+      # the proxy's forwarded headers, so any host (localhost/LAN IP/DNS)
+      # works with zero configuration. The browser reaches it same-origin
+      # via the frontend's nginx (/auth/ -> http://keycloak:8080).
+      KC_HTTP_RELATIVE_PATH: "/auth"
+      KC_PROXY_HEADERS: "xforwarded"
+      # Serve HTTPS on 8443 (published as 8180, for direct admin access)
+      # with the local cert from deploy/certs; HTTP stays enabled
+      # internally (frontend nginx proxy + backend JWK fetch via
+      # http://keycloak:8080/auth/...). The app path is /auth/admin/.
       KC_HTTP_ENABLED: "true"
       KC_HTTPS_CERTIFICATE_FILE: /opt/keycloak/certs/server.crt
       KC_HTTPS_CERTIFICATE_KEY_FILE: /opt/keycloak/certs/server.key
@@ -60,8 +63,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://database:5432/default_database
       SPRING_DATASOURCE_USERNAME: username
       SPRING_DATASOURCE_PASSWORD: password
-      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/kanban/protocol/openid-connect/certs
-      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:-https://localhost:8180}/realms/kanban
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/auth/realms/kanban/protocol/openid-connect/certs
       KEYCLOAK_AUDIENCE: kanban-frontend
     volumes:
       # Uploaded files (task attachments + profile pictures) live under /app/uploads
@@ -84,11 +86,11 @@ services:
       context: ../frontend
       args:
         VITE_API_BASE_URL: "/api"
-        VITE_KEYCLOAK_URL: ${KEYCLOAK_PUBLIC_URL:-https://localhost:8180}
         VITE_KEYCLOAK_REALM: "kanban"
         VITE_KEYCLOAK_CLIENT_ID: "kanban-frontend"
     environment:
       BACKEND_PROXY_URL: http://backend:8080
+      KEYCLOAK_PROXY_URL: http://keycloak:8080
     volumes:
       - ./certs/server.crt:/etc/nginx/certs/server.crt:ro
       - ./certs/server.key:/etc/nginx/certs/server.key:ro

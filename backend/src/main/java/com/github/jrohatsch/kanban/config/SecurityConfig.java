@@ -43,10 +43,13 @@ public class SecurityConfig {
     @Bean
     JwtDecoder jwtDecoder(
             @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}") String jwkSetUri,
-            @Value("${kanban.security.issuer}") String issuer,
             @Value("${kanban.security.audience}") String audience) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
-        OAuth2TokenValidator<Jwt> withIssuer = JwtValidators.createDefaultWithIssuer(issuer);
+        // No issuer check: Keycloak is reached same-origin via the frontend
+        // proxy, so the issuer host depends on how the user opened the app
+        // (localhost vs LAN IP vs DNS name). Signature verification against
+        // this realm's JWK set already binds tokens to this realm; the
+        // default validator adds the timestamp (exp/nbf) checks.
         OAuth2TokenValidator<Jwt> withAudience = new JwtClaimValidator<Object>("aud",
                 claimAudience -> claimAudience != null
                         && (claimAudience instanceof String
@@ -54,7 +57,7 @@ public class SecurityConfig {
                             : claimAudience instanceof java.util.List
                                 && ((java.util.List<?>) claimAudience).contains(audience)));
         decoder.setJwtValidator(new org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator<>(
-                withIssuer, withAudience));
+                JwtValidators.createDefault(), withAudience));
         return decoder;
     }
 }

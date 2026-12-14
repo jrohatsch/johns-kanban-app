@@ -94,10 +94,13 @@ The app uses Keycloak with the OIDC Authorization Code Flow and PKCE. Keycloak s
 
 For local Docker use:
 
-1. Start the services with `cd deploy && sudo docker compose up`.
-2. Open `http://localhost:8180/admin` and sign in with `admin` / `admin`.
-3. The `kanban` realm is imported automatically from `deploy/keycloak/kanban-realm.json`.
-4. The demo accounts are `demo-user` and `demo-admin`; their temporary password is `change-me`.
-5. Open `http://localhost:4173` and sign in with either account.
+1. Generate the local TLS certificates once: `deploy/generate-certs.sh` (auto-detects the LAN IP; pass it explicitly to override).
+2. Start the services with `cd deploy && sudo docker compose up` — no other configuration needed, there is no `.env` to fill in.
+3. Open `https://localhost:4173/auth/admin/` and sign in with `admin` / `admin`.
+4. The `kanban` realm is imported automatically from `deploy/keycloak/kanban-realm.json`.
+5. The demo accounts are `demo-user` and `demo-admin`; their temporary password is `change-me`.
+6. Open `https://localhost:4173` and sign in with either account. From other devices on the same network, open `https://<host-LAN-IP>:4173` (install the CA from `http://<host-LAN-IP>:4174/ca.crt` first so the browser trusts the certificate).
+
+Keycloak is served same-origin under `/auth/` (the frontend nginx proxies it to the `keycloak` container), so the app works unchanged via localhost, LAN IP, or any DNS name — no public Keycloak URL is configured anywhere.
 
 The imported realm allows account registration and password reset. For production, use HTTPS, unique admin credentials, persistent Keycloak storage, valid hostnames, and environment-managed secrets.

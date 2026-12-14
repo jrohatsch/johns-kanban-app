@@ -1,7 +1,23 @@
 import Keycloak from "keycloak-js";
 
+/**
+ * Keycloak lives on this app's own origin: the frontend's nginx proxies
+ * `/auth/` to the `keycloak` container (Docker DNS name), so the browser
+ * URL works unchanged on localhost, a LAN IP, or any hostname — no public
+ * Keycloak URL needs to be configured. VITE_KEYCLOAK_URL only overrides
+ * this for setups without the proxy (e.g. a separate Keycloak host).
+ */
+function resolveKeycloakUrl(): string {
+  const configured = import.meta.env.VITE_KEYCLOAK_URL;
+  if (configured) return configured;
+  if (typeof window === "undefined") return "http://localhost:8180/auth";
+  // Plain `npm run dev` (Vite) has no nginx proxy in front of it.
+  if (window.location.port === "5173") return "http://localhost:8180";
+  return `${window.location.origin}/auth`;
+}
+
 export const keycloak = new Keycloak({
-  url: import.meta.env.VITE_KEYCLOAK_URL ?? "http://localhost:8180",
+  url: resolveKeycloakUrl(),
   realm: import.meta.env.VITE_KEYCLOAK_REALM ?? "kanban",
   clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID ?? "kanban-frontend",
 });
