@@ -812,28 +812,30 @@
                                         </div>
                                     {/if}
 
-                                    <div class="card-actions">
-                                        <button
-                                            type="button"
-                                            class="card-action-btn"
-                                            title="Copy task (including attachments)"
-                                            aria-label={`Copy task ${inferTitle(item)}`}
-                                            on:pointerdown|stopPropagation
-                                            on:click|stopPropagation={() => void handleCopyTask(item)}
-                                        >
-                                            Copy
-                                        </button>
-                                        <button
-                                            type="button"
-                                            class="card-action-btn card-action-delete"
-                                            title="Delete task"
-                                            aria-label={`Delete task ${inferTitle(item)}`}
-                                            on:pointerdown|stopPropagation
-                                            on:click|stopPropagation={() => void handleDeleteTask(item)}
-                                        >
-                                            Delete
-                                        </button>
-                                    </div>
+                                    {#if columnEditMode}
+                                        <div class="card-actions">
+                                            <button
+                                                type="button"
+                                                class="card-action-btn"
+                                                title="Copy task (including attachments)"
+                                                aria-label={`Copy task ${inferTitle(item)}`}
+                                                on:pointerdown|stopPropagation
+                                                on:click|stopPropagation={() => void handleCopyTask(item)}
+                                            >
+                                                Copy
+                                            </button>
+                                            <button
+                                                type="button"
+                                                class="card-action-btn card-action-delete"
+                                                title="Delete task"
+                                                aria-label={`Delete task ${inferTitle(item)}`}
+                                                on:pointerdown|stopPropagation
+                                                on:click|stopPropagation={() => void handleDeleteTask(item)}
+                                            >
+                                                Delete
+                                            </button>
+                                        </div>
+                                    {/if}
                                 </div>
                             {/each}
                         </div>

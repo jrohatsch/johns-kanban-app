@@ -211,6 +211,26 @@ class TaskHistoryTest {
     }
 
     @Test
+    void jpaUpdateClearsPersistenceContextBeforeSnapshotting() throws Exception {
+        // Regression test: with Open EntityManager in View the controller
+        // mutates the managed entity before calling updateTask, so findById
+        // would return the already-mutated instance and no diff would be
+        // recorded (the DB showed zero UPDATED entries). Clearing first
+        // forces findById to reload the persisted state.
+        TaskRepository tasks = mock(TaskRepository.class);
+        TaskHistoryService history = mock(TaskHistoryService.class);
+        JpaTaskService service = taskService(tasks, history);
+        jakarta.persistence.EntityManager entityManager = mock(jakarta.persistence.EntityManager.class);
+        setField(service, "entityManager", entityManager);
+        when(tasks.findById("task-1")).thenReturn(Optional.of(sampleTask()));
+        when(tasks.save(any(Task.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.updateTask(sampleTask());
+
+        verify(entityManager).clear();
+    }
+
+    @Test
     void jpaDeleteRecordsDeletionOfPersistedState() throws Exception {
         TaskRepository tasks = mock(TaskRepository.class);
         TaskHistoryService history = mock(TaskHistoryService.class);

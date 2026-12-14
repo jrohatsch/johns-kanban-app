@@ -39,7 +39,14 @@
     let deletingTask = false;
     let copyDeleteError = "";
 
-    $: previewHtml = marked.parse(editorMarkdownContent || "") as string;
+    // Task lists (`- [ ] item`) render as disabled checkboxes; enable and
+    // tag them so they can be ticked in the preview (see
+    // handlePreviewCheckboxChange, which writes the state back to the
+    // markdown source).
+    $: previewHtml = (marked.parse(editorMarkdownContent || "") as string).replace(
+        /<input((?: checked="")?) disabled="" type="checkbox">/g,
+        '<input$1 type="checkbox" data-task-checkbox>',
+    );
     $: filteredResponsibleUsers = availableUsers
         .filter((user) => user.name.toLocaleLowerCase().includes(responsibleUserSearch.trim().toLocaleLowerCase()))
         .sort((left, right) => {
@@ -247,6 +254,182 @@
         });
     }
 
+    function insertLink() {
+        const textarea = document.getElementById(
+            "markdown-editor",
+        ) as HTMLTextAreaElement | null;
+        const start = textarea?.selectionStart ?? editorMarkdownContent.length;
+        const end = textarea?.selectionEnd ?? start;
+        const selectedText = editorMarkdownContent.slice(start, end);
+
+        const enteredUrl = window.prompt("Enter the URL to link to:", "https://")?.trim();
+        if (!enteredUrl) return;
+
+        let url = enteredUrl.replace(/\s+/g, "%20");
+        if (
+            !/^[a-z][a-z0-9+.-]*:/i.test(url) &&
+            !url.startsWith("/") &&
+            !url.startsWith("#")
+        ) {
+            url = `https://${url}`;
+        }
+        // Parentheses/spaces in the destination need the <...> form.
+        const destination = /[()<>]/.test(url)
+            ? `<${url.replace(/>/g, "%3E")}>`
+            : url;
+
+        let label = selectedText;
+        if (!label) {
+            const enteredLabel = window.prompt("Text for the link:", url);
+            if (enteredLabel === null) return;
+            label = enteredLabel.trim() || url;
+        }
+        const safeLabel = label
+            .replace(/\\/g, "\\\\")
+            .replace(/\[/g, "\\[")
+            .replace(/]/g, "\\]");
+        const markdownLink = `[${safeLabel}](${destination})`;
+
+        editorMarkdownContent =
+            editorMarkdownContent.slice(0, start) +
+            markdownLink +
+            editorMarkdownContent.slice(end);
+
+        requestAnimationFrame(() => {
+            textarea?.focus();
+            if (textarea) {
+                textarea.selectionStart = start + 1;
+                textarea.selectionEnd = start + 1 + safeLabel.length;
+            }
+        });
+    }
+
+    function insertCheckbox() {
+        const textarea = document.getElementById(
+            "markdown-editor",
+        ) as HTMLTextAreaElement | null;
+        const start = textarea?.selectionStart ?? editorMarkdownContent.length;
+        const end = textarea?.selectionEnd ?? start;
+        const lineStart = editorMarkdownContent.lastIndexOf("\n", start - 1) + 1;
+        const beforeOnLine = editorMarkdownContent.slice(lineStart, start);
+        // At the start of a line just add the checkbox; mid-line, first
+        // break onto a new line so the list item stays well-formed.
+        const inserted = beforeOnLine === "" ? "- [ ] " : "\n- [ ] ";
+        editorMarkdownContent =
+            editorMarkdownContent.slice(0, start) +
+            inserted +
+            editorMarkdownContent.slice(end);
+
+        requestAnimationFrame(() => {
+            textarea?.focus();
+            if (textarea) {
+                const cursor = start + inserted.length;
+                textarea.selectionStart = cursor;
+                textarea.selectionEnd = cursor;
+            }
+        });
+    }
+
+    // Enter continues lists: `- item` -> `- `, `- [ ] item` -> `- [ ] `,
+    // `1. item` -> `2. …`; Enter on an empty item exits the list.
+    function handleEditorKeydown(event: KeyboardEvent) {
+        if (
+            event.key !== "Enter" ||
+            event.shiftKey ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.isComposing
+        ) {
+            return;
+        }
+        const textarea = event.currentTarget as HTMLTextAreaElement;
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+        if (start === null || end === null) return;
+
+        const before = editorMarkdownContent.slice(0, start);
+        const after = editorMarkdownContent.slice(end);
+        const lineStart = before.lastIndexOf("\n") + 1;
+        const currentLine = before.slice(lineStart);
+
+        const checkbox = currentLine.match(/^(\s*(?:>\s*)*)([-*+]) \[[ xX]\](.*)$/);
+        const bullet = currentLine.match(/^(\s*(?:>\s*)*)([-*+])(.*)$/);
+        const ordered = currentLine.match(/^(\s*)(\d+)([.)])(.*)$/);
+        const match = checkbox ?? bullet ?? ordered;
+        if (!match) return;
+
+        const itemText =
+            ordered && !checkbox && !bullet ? ordered[4] : match[match.length - 1];
+        const afterOnLine = after.split("\n")[0];
+        event.preventDefault();
+
+        if (itemText.trim() === "" && afterOnLine.trim() === "") {
+            // Empty item: drop the list marker instead of continuing.
+            editorMarkdownContent = before.slice(0, lineStart) + after;
+            requestAnimationFrame(() => {
+                textarea.focus();
+                textarea.selectionStart = lineStart;
+                textarea.selectionEnd = lineStart;
+            });
+            return;
+        }
+
+        let continuation: string;
+        if (checkbox) {
+            continuation = `\n${checkbox[1]}${checkbox[2]} [ ] `;
+        } else if (bullet) {
+            continuation = `\n${bullet[1]}${bullet[2]} `;
+        } else {
+            continuation = `\n${ordered![1]}${Number(ordered![2]) + 1}${ordered![3]} `;
+        }
+        editorMarkdownContent = before + continuation + after;
+        requestAnimationFrame(() => {
+            textarea.focus();
+            const cursor = start + continuation.length;
+            textarea.selectionStart = cursor;
+            textarea.selectionEnd = cursor;
+        });
+    }
+
+    // Ticking a checkbox in the preview flips the matching `- [ ]` /
+    // `- [x]` marker in the markdown source (same order as rendered).
+    function handlePreviewCheckboxChange(event: Event) {
+        const input = event.target as HTMLInputElement;
+        if (!input.matches?.("input[data-task-checkbox]")) return;
+        const preview = input.closest(".markdown-preview");
+        if (!preview) return;
+        const checkboxes = Array.from(
+            preview.querySelectorAll<HTMLInputElement>("input[data-task-checkbox]"),
+        );
+        toggleTaskCheckbox(checkboxes.indexOf(input), input.checked);
+    }
+
+    function toggleTaskCheckbox(index: number, checked: boolean) {
+        if (index < 0) return;
+        const lines = editorMarkdownContent.split("\n");
+        let seen = -1;
+        let fence: string | null = null;
+        for (let i = 0; i < lines.length; i++) {
+            const trimmed = lines[i].trimStart();
+            const fenceMatch = trimmed.match(/^(```+|~~~+)/);
+            if (fenceMatch) {
+                if (fence === null) fence = fenceMatch[1].slice(0, 3);
+                else if (trimmed.startsWith(fence)) fence = null;
+                continue;
+            }
+            if (fence !== null) continue;
+            const match = lines[i].match(/^(\s*(?:>\s*)*[-*+] \[)([ xX])(\].*)$/);
+            if (!match) continue;
+            seen++;
+            if (seen === index) {
+                lines[i] = `${match[1]}${checked ? "x" : " "}${match[3]}`;
+                editorMarkdownContent = lines.join("\n");
+                return;
+            }
+        }
+    }
+
     async function handleAttachmentFile(event: Event) {
         const input = event.target as HTMLInputElement;
         const file = input.files?.[0];
@@ -296,6 +479,10 @@
         }
         if (command === "ordered-list") {
             insertMarkdownText("1. ", "", "list item");
+            return;
+        }
+        if (command === "checkbox") {
+            insertCheckbox();
             return;
         }
         if (command === "toggle-preview") {
@@ -435,8 +622,12 @@
                                 >
                                 <button
                                     type="button"
-                                    on:click={() => execCmd("ordered-list")}>1. List</button
+                                    on:click={() => execCmd("ordered-list")}>1. List</button>
+                                <button
+                                    type="button"
+                                    on:click={() => execCmd("checkbox")}>Checkbox</button
                                 >
+                                <button type="button" on:click={insertLink}>Add link</button>
                                 <button
                                     type="button"
                                     disabled={uploadingAttachment}
@@ -467,7 +658,11 @@
                         <div class="editor-pane">
                             <label for="markdown-editor">Document Content</label>
                             {#if showPreview}
-                                <div class="markdown-preview" aria-live="polite">
+                                <div
+                                    class="markdown-preview"
+                                    aria-live="polite"
+                                    on:change={handlePreviewCheckboxChange}
+                                >
                                     {@html previewHtml}
                                 </div>
                             {:else}
@@ -475,6 +670,7 @@
                                     id="markdown-editor"
                                     class="markdown-editor"
                                     bind:value={editorMarkdownContent}
+                                    on:keydown={handleEditorKeydown}
                                 ></textarea>
                             {/if}
                         </div>

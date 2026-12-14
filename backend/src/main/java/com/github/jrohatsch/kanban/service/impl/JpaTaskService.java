@@ -33,6 +33,8 @@ import com.github.jrohatsch.kanban.service.AttachmentService;
 import com.github.jrohatsch.kanban.service.TaskHistoryService;
 import com.github.jrohatsch.kanban.service.TaskService;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 
@@ -54,6 +56,9 @@ public class JpaTaskService implements TaskService {
 
     @Autowired(required = false)
     TaskHistoryService taskHistoryService;
+
+    @PersistenceContext
+    EntityManager entityManager;
 
     private String normalizeStatusName(String status) {
         if (status == null) {
@@ -124,6 +129,16 @@ public class JpaTaskService implements TaskService {
     public Task updateTask(Task task) {
         // Snapshot the persisted state before merging: save() may overwrite
         // the loaded instance with the new values, erasing the diff.
+        // Clearing the persistence context first is essential with Open
+        // EntityManager in View: the controller may already have mutated
+        // this very instance while it was managed, so findById would
+        // return the mutated object from the identity map and the diff
+        // would always be empty. clear() detaches it WITHOUT flushing
+        // (the in-memory values on `task` remain for the merge below),
+        // and findById then reloads the persisted state.
+        if (entityManager != null) {
+            entityManager.clear();
+        }
         TaskHistoryService.TaskSnapshot before = null;
         if (taskHistoryService != null) {
             before = taskRepository.findById(task.getId())
