@@ -1,4 +1,6 @@
 import Keycloak from "keycloak-js";
+import { base } from "$lib/paths";
+import { DEMO_MODE } from "$lib/demo";
 
 /**
  * Keycloak lives on this app's own origin: the frontend's nginx proxies
@@ -16,15 +18,29 @@ function resolveKeycloakUrl(): string {
   return `${window.location.origin}/auth`;
 }
 
-export const keycloak = new Keycloak({
-  url: resolveKeycloakUrl(),
-  realm: import.meta.env.VITE_KEYCLOAK_REALM ?? "kanban",
-  clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID ?? "kanban-frontend",
-});
+/** Demo mode (GitHub Pages): no Keycloak — pretend to be signed in. */
+const demoKeycloak = {
+  authenticated: true,
+  didInitialize: true,
+  token: undefined,
+  init: async () => true,
+  updateToken: async () => true,
+  login: async () => {},
+  logout: async () => {},
+} as unknown as Keycloak;
+
+export const keycloak: Keycloak = DEMO_MODE
+  ? demoKeycloak
+  : new Keycloak({
+      url: resolveKeycloakUrl(),
+      realm: import.meta.env.VITE_KEYCLOAK_REALM ?? "kanban",
+      clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID ?? "kanban-frontend",
+    });
 
 let authInitialization: Promise<boolean> | undefined;
 
 export async function initializeAuth(): Promise<boolean> {
+  if (DEMO_MODE) return true;
   if (keycloak.didInitialize) {
     return keycloak.authenticated;
   }
@@ -39,19 +55,22 @@ export async function initializeAuth(): Promise<boolean> {
 }
 
 export async function getAccessToken(): Promise<string | undefined> {
+  if (DEMO_MODE) return undefined;
   if (!keycloak.authenticated) return undefined;
   await keycloak.updateToken(30).catch(() => false);
   return keycloak.token;
 }
 
 export async function login(): Promise<void> {
+  if (DEMO_MODE) return;
   await keycloak.login({
-    redirectUri: window.location.origin,
+    redirectUri: `${window.location.origin}${base}`,
   });
 }
 
 export async function logout(): Promise<void> {
+  if (DEMO_MODE) return;
   await keycloak.logout({
-    redirectUri: `${window.location.origin}/login`,
+    redirectUri: `${window.location.origin}${base}/login`,
   });
 }

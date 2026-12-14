@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount } from "svelte";
     import { goto } from "$app/navigation";
+    import { base } from "$lib/paths";
     import {
         BACKEND_API_URL,
         deleteUser,
@@ -25,14 +26,14 @@
         try {
             await initializeAuth();
             if (!keycloak.authenticated) {
-                await goto("/login");
+                await goto(`${base}/login`);
                 return;
             }
             user = await getCurrentUser(BACKEND_API_URL);
             name = user.name;
             picture = user.picture ?? "";
         } catch {
-            await goto("/login");
+            await goto(`${base}/login`);
         }
     });
 
@@ -125,7 +126,7 @@
 <main class="auth-page profile-page">
     {#if user}
         <form class="auth-card profile-card" on:submit|preventDefault={() => void saveProfile()}>
-            <a class="back-link" href="/">← Back to board</a>
+            <a class="back-link" href="{base}/">← Back to board</a>
             <h1>User profile</h1>
 
             {#if picture}

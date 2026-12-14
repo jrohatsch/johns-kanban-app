@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount } from "svelte";
     import { goto } from "$app/navigation";
+    import { base } from "$lib/paths";
     import { initializeAuth, keycloak, login } from "$lib/auth";
     import "../../app.css";
 
@@ -11,14 +12,14 @@
             await initializeAuth();
 
             if (keycloak.authenticated) {
-                await goto("/");
+                await goto(`${base}/`);
                 return;
             }
 
             await login();
         } catch (error) {
             if (keycloak.authenticated) {
-                await goto("/");
+                await goto(`${base}/`);
                 return;
             }
 

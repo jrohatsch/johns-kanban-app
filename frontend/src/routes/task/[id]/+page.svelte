@@ -19,6 +19,7 @@
     } from "$lib/api";
     import "../../../app.css";
     import { goto } from "$app/navigation";
+    import { base } from "$lib/paths";
     import ModeToggle from "../../../components/ModeToggle.svelte";
     import TaskHistory from "../../../components/TaskHistory.svelte";
     import TagFilter from "../../../components/TagFilter.svelte";
@@ -141,7 +142,7 @@
                 responsibleUsers: task.responsibleUsers ?? [],
             });
 
-            goto("/");
+            goto(`${base}/`);
 
         } catch (error) {
             console.error("Error saving task:", error);
@@ -155,7 +156,7 @@
         try {
             // Copies the last saved version of the task (including attachments).
             const copied = await copyTask(serverUrl, task.id);
-            await goto(`/task/${encodeURIComponent(copied.id)}`);
+            await goto(`${base}/task/${encodeURIComponent(copied.id)}`);
         } catch (error) {
             console.error("Error copying task:", error);
             copyDeleteError = "Unable to copy the task.";
@@ -170,7 +171,7 @@
         copyDeleteError = "";
         try {
             await deleteTask(serverUrl, task.id);
-            await goto("/");
+            await goto(`${base}/`);
         } catch (error) {
             console.error("Error deleting task:", error);
             copyDeleteError = "Unable to delete the task.";
@@ -223,6 +224,10 @@
         const path = attachment.downloadUrl.startsWith("/api/")
             ? attachment.downloadUrl.slice("/api".length)
             : attachment.downloadUrl;
+        // Demo mode returns data: URLs directly (no server to fetch from).
+        if (attachment.downloadUrl.startsWith("data:")) {
+            return `[${label}](${attachment.downloadUrl})`;
+        }
         const url = `${serverUrl.replace(/\/$/, "")}${path}`;
         return `[${label}](${url})`;
     }
@@ -511,7 +516,7 @@
     {:else if task}
         <div class="task-detail-card">
             <header class="task-detail-header">
-                <a class="back-link" href="/">← Back to board</a>
+                <a class="back-link" href="{base}/">← Back to board</a>
                 <span class="task-id-badge">{task.id}</span>
             </header>
 
@@ -698,7 +703,7 @@
                         >
                             {copyingTask ? "Copying…" : "Copy task"}
                         </button>
-                        <a class="btn-cancel" href="/">Cancel</a>
+                        <a class="btn-cancel" href="{base}/">Cancel</a>
                         <button class="btn-save" on:click={saveTaskEdits}>Save Changes</button>
                     </div>
                 </section>
@@ -707,7 +712,7 @@
     {:else}
         <div class="task-empty-state">
             <p>Task not found.</p>
-            <a class="btn-save" href="/">Back to board</a>
+            <a class="btn-save" href="{base}/">Back to board</a>
         </div>
     {/if}
 </main>

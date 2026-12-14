@@ -1,4 +1,9 @@
 import { getAccessToken } from "$lib/auth";
+import { DEMO_MODE, installDemoBackend, openDemoEventSource } from "$lib/demo";
+
+// Demo mode (GitHub Pages): serve all /api requests from the browser-local
+// mock backend instead of a real server (see $lib/demo).
+if (DEMO_MODE) installDemoBackend();
 
 export type UserAccount = {
 	id: string;
@@ -117,7 +122,11 @@ export type TagPage = {
 };
 
 export const BACKEND_API_URL =
-	import.meta.env.VITE_API_BASE_URL !== undefined ? import.meta.env.VITE_API_BASE_URL : "http://localhost:8080/api";
+	import.meta.env.VITE_API_BASE_URL !== undefined
+		? import.meta.env.VITE_API_BASE_URL
+		: DEMO_MODE
+			? "/api"
+			: "http://localhost:8080/api";
 
 	async function requestJson<T>(
 		baseUrl: string,
@@ -436,6 +445,7 @@ export function openTasksEventSource(
 	baseUrl: string,
 	onTasksUpdated: () => void,
 ): EventSource {
+	if (DEMO_MODE) return openDemoEventSource(onTasksUpdated);
 	const eventSource = new EventSource(`${baseUrl}/tasks/stream`);
 
 	eventSource.addEventListener("tasks-updated", () => {

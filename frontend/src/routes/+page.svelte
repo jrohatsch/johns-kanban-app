@@ -26,6 +26,7 @@
     import ResponsibleUserFilter from "../components/ResponsibleUserFilter.svelte";
     import TaskSearch from "../components/TaskSearch.svelte";
     import { goto } from "$app/navigation";
+    import { base } from "$lib/paths";
     import { initializeAuth, keycloak } from "$lib/auth";
 
     type Column = { id: string; name: string; items: Task[] };
@@ -57,7 +58,7 @@
     onMount(async () => {
         await initializeAuth();
         if (!keycloak.authenticated) {
-            await goto("/login");
+            await goto(`${base}/login`);
             return;
         }
         await ensureCurrentUser();
@@ -89,7 +90,7 @@
     }
 
     function openTask(task: Task) {
-        goto("/task/" + encodeURIComponent(task.id));
+        goto(`${base}/task/${encodeURIComponent(task.id)}`);
     }
 
     function openTaskFromCard(task: Task, event: KeyboardEvent) {
@@ -642,7 +643,7 @@
         <h1 class="app-title">John's Kanban</h1>
 
         <div class="header-actions">
-            <a class="header-profile-link" href="/user" title="User profile">
+            <a class="header-profile-link" href="{base}/user" title="User profile">
                 Profile
             </a>
             <button
