@@ -28,7 +28,7 @@ No `.env` file needed. Default credentials are for local use only — change the
 ## Live demo
 
 A browser-only demo (mock backend in `localStorage`, no server or login)
-is deployed to GitHub Pages from `main`. Try it locally:
+is deployed to GitHub Pages [here](https://jrohatsch.github.io/johns-kanban-app/). Try it locally:
 
 ```sh
 cd frontend
